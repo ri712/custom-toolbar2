@@ -1,5 +1,15 @@
 # 自定义工具栏2（Custom Toolbar 2）
 
+**在 Microsoft Word 中：**
+
+![Microsoft Word](docs/images/word.png)
+
+**在 WPS 文字中：**
+
+![WPS 文字](docs/images/wps.png)
+
+---
+
 给 **WPS Office** 和 **Microsoft Office** 加一个「**自定义工具栏2**」选项卡的 C# COM 加载项。
 
 把常用命令集中到一排按钮上，免去在多个选项卡之间来回切换。
