@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- 自定义工具栏2 for Microsoft Office —— Excel 版
+     表格特有：分页预览开关、合并居中、行高/列宽、单元格填充色、边框菜单。 -->
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
+  <ribbon>
+    <tabs>
+      <tab id="tabClassicToolbar" label="自定义工具栏2" insertBeforeMso="TabHome">
+
+        <group id="grpCommon" label="常用">
+          <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
+          <button id="cmdFileOpen" label="打开" onAction="OnMso" tag="FileOpen"/>
+          <button id="cmdFileSave" label="保存" onAction="OnMso" tag="FileSave"/>
+          <button id="cmdFilePrintPreview" label="打印预览" onAction="OnMso" tag="FilePrintPreview"/>
+          <!-- 页面设置（2026-10-13 应要求加入）：Excel 没有对应的 idMso，
+               由 OnPageSetup 打开内置对话框 Dialogs(xlDialogPageSetup)。 -->
+          <button id="cmdPageSetup" label="页面设置" onAction="OnPageSetup"/>
+          <toggleButton id="cmdViewPageBreak" label="分页预览"
+                        getPressed="GetPageBreakPressed" onAction="OnTogglePageBreak"/>
+          <button id="cmdCut" label="剪切" onAction="OnMso" tag="Cut"/>
+          <button id="cmdCopy" label="复制" onAction="OnMso" tag="Copy"/>
+          <button id="cmdPaste" label="粘贴" onAction="OnMso" tag="Paste"/>
+          <!-- 格式刷（2026-10-13 应要求加入）：单击用一次、双击连续用，这个语义由
+               宿主自己的命令负责，自己写按钮反而做不出"双击保持"。
+               注意：必须用 <control> 引用 —— FormatPainter 在宿主里是 toggleButton，
+               写成 <button idMso> 会被静默丢弃（实测整列少一格，无任何报错）。 -->
+          <button id="cmdFormatPainter" label="格式刷" getLabel="GetFormatPainterLabel"
+                    onAction="OnFormatPainter" tag="FormatPainter"/>
+          <!-- 撤消/恢复是 splitButton，<button idMso> 会被宿主静默丢弃，
+               只能做成自定义按钮，用 ExecuteMso 转发给原生命令（见 OnMso）。
+               可用态：getEnabled 只在 InvalidateControl 时才重算，所以宿主侧配了一个
+               400ms 轮询（GetEnabledMso）→ 状态变了才 Invalidate → 该置灰就置灰。
+               （曾经的教训是"自定义按钮挂 getEnabled 会永久禁用"——那是因为没人刷新它。） -->
+          <button id="cmdUndo" label="撤消" getEnabled="GetUndoEnabled" onAction="OnMso" tag="Undo"/>
+          <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" onAction="OnMso" tag="Redo"/>
+          <button id="cmdSelectAll" label="全选" onAction="OnMso" tag="SelectAll"/>
+          <!-- 与 WPS 版（wps-classic-menu v1.115.0）同一套标签与语义：
+               &A/&B/&L/&R 是加速键（宿主会渲染成带下划线/括号的字母）。 -->
+          <menu id="mnuInsertRC" label="增加行或列">
+            <button id="cmdRowsInsert"  label="在上方插入行(&amp;A)" onAction="OnInsertRC" tag="RowAbove"/>
+            <button id="cmdInsRowBelow" label="在下方插入行(&amp;B)" onAction="OnInsertRC" tag="RowBelow"/>
+            <button id="cmdColsInsert"  label="在左侧插入列(&amp;L)" onAction="OnInsertRC" tag="ColLeft"/>
+            <button id="cmdInsColRight" label="在右侧插入列(&amp;R)" onAction="OnInsertRC" tag="ColRight"/>
+          </menu>
+                </group>
+
+
+        <group id="grpFmt" label="格式">
+          <!-- 开关按钮是**自定义**控件：idMso 的 toggleButton 在"无图标"模式下
+               宿主连文字都不画（12px 空白条），size="large" 又把图标带回来。
+               详见 word.xml 同位置注释 / 安装说明坑 18。 -->
+          <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
+          <dropDown id="fontBox" label="字体" sizeString="微软雅黑"
+                    getItemCount="GetFontCount" getItemID="GetFontItemID" getItemLabel="GetFontItemLabel"
+                    getSelectedItemIndex="GetFontSelectedIndex" onAction="OnPickFontFromList"/>
+          <dropDown id="sizeBox" label="字号" sizeString="小六00"
+                    getItemCount="GetSizeCount" getItemID="GetSizeItemID" getItemLabel="GetSizeItemLabel"
+                    getSelectedItemIndex="GetSizeSelectedIndex" onAction="OnPickSizeFromList"/>
+          <button id="cmdFormatCellsDialog" label="单元格格式" onAction="OnMso" tag="FormatCellsDialog"/>
+          <toggleButton id="fmtBold"      label="加粗"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
+          <toggleButton id="fmtItalic"    label="倾斜"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
+          <toggleButton id="fmtUnderline" label="下划线"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Underline"/>
+          <toggleButton id="fmtAlignLeft" label="左对齐"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignLeft"/>
+          <toggleButton id="fmtAlignCenter" label="居中"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignCenter"/>
+          <toggleButton id="fmtAlignRight" label="右对齐"  getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignRight"/>
+          <toggleButton id="fmtAlignJustify" label="两端对齐" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignJustify"/>
+          <toggleButton id="fmtSuper"     label="上标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
+          <toggleButton id="fmtSub"       label="下标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
+          <toggleButton id="fmtMerge"     label="合并居中" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="MergeCenter"/>
+          <button id="cmdRowHeight" label="行高" onAction="OnMso" tag="RowHeight"/>
+          <button id="cmdColumnWidth" label="列宽" onAction="OnMso" tag="ColumnWidth"/>
+          <!-- 边框菜单原在「颜色」组，2026-10-12 起移到「格式」组（用户要求） -->
+          <menu id="mnuBorder" label="边框">
+            <button id="cmdBorderNone" label="无框线" onAction="OnMso" tag="BorderNone"/>
+            <button id="cmdBordersAll" label="所有框线" onAction="OnMso" tag="BordersAll"/>
+            <button id="cmdBorderOutside" label="外侧框线" onAction="OnMso" tag="BorderOutside"/>
+            <button id="cmdBorderInside" label="内侧框线" onAction="OnMso" tag="BorderInside"/>
+            <button id="cmdBorderBottom" label="下框线" onAction="OnMso" tag="BorderBottom"/>
+            <button id="cmdBorderTop" label="上框线" onAction="OnMso" tag="BorderTop"/>
+            <button id="cmdBorderLeft" label="左框线" onAction="OnMso" tag="BorderLeft"/>
+            <button id="cmdBorderRight" label="右框线" onAction="OnMso" tag="BorderRight"/>
+          </menu>
+        </group>
+
+        <group id="grpColor" label="颜色">
+          <!-- 取色器只能用 <control> 引用：<control> 会忽略 showImage（强制自带色块图标），
+               而 <button idMso="..."> 会被宿主拒绝、整组消失。 -->
+          <control idMso="FontColorPicker"/>
+          <control idMso="CellFillColorPicker"/>
+        </group>
+
+        <group id="grpSym" label="符号栏">
+          <button id="symSlot01" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot02" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot03" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot04" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot05" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot06" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot07" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot08" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot09" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot10" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot11" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot12" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot13" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot14" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot15" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot16" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot17" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot18" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot19" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot20" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot21" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot22" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot23" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot24" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot25" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot26" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot27" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot28" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot29" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot30" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symAdd" getLabel="GetSymAddLabel" onAction="OnSymAdd"/>
+          <toggleButton id="symEdit" getLabel="GetSymEditLabel" getPressed="GetSymEditPressed" onAction="OnSymEdit"/>
+        </group>
+
+        <group id="grpAutoShow" label="设置">
+          <toggleButton id="cmdAutoShowTab" label="自动切换"
+                        getPressed="GetAutoShowPressed" onAction="OnToggleAutoShow"/>
+        </group>
+
+
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

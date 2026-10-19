@@ -1,0 +1,115 @@
+﻿# 自定义工具栏2（COM 加载项）安装脚本
+# 装到当前用户，不需要管理员权限。
+#
+# 做四件事：
+#   1. 把 DLL 和两套 ribbon 复制到 %APPDATA%\ClassicToolbar
+#   2. 注册 COM 类（HKCU，32/64 两个注册表视图都写 —— 少写一个会出现
+#      "能出现在加载项列表里但加载失败"）
+#   3. 在 MS Office 的 Word/Excel/PowerPoint 下登记加载项
+#   4. 把 ProgID 加进 WPS 的 COM 加载项白名单（WPS 只加载白名单里的加载项）
+
+$ErrorActionPreference = 'Continue'
+$base = Split-Path -Parent $MyInvocation.MyCommand.Path
+$log  = Join-Path $base 'install.log'
+function L($m) { $m | Add-Content -Path $log -Encoding UTF8 }
+
+Set-Content -Path $log -Value ('=== 安装 自定义工具栏2  ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ===') -Encoding UTF8
+
+$clsid   = '{7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70}'
+$progId  = 'ClassicToolbar.Connect'
+$asmName = 'ClassicToolbar, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'
+$friendly = '自定义工具栏2'
+
+# ---------- 0) 提示：宿主在运行会锁住 DLL ----------
+$busy = Get-Process wps,et,wpp,WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue
+if ($busy) {
+    L ('警告：以下程序正在运行，建议先关闭再安装：' + (($busy | ForEach-Object { $_.ProcessName }) -join ', '))
+    Write-Host '注意：检测到 WPS / Office 正在运行，建议先全部关闭再安装。' -ForegroundColor Yellow
+}
+
+# ---------- 1) 复制文件 ----------
+$appDir = Join-Path $env:APPDATA 'ClassicToolbar'
+if (-not (Test-Path $appDir)) { New-Item -ItemType Directory -Path $appDir -Force | Out-Null }
+$src = Join-Path $base '自定义工具栏2'
+Copy-Item (Join-Path $src 'ClassicToolbar.dll') (Join-Path $appDir 'ClassicToolbar.dll') -Force
+foreach ($sub in @('ribbon', 'ribbon-office')) {
+    $d = Join-Path $appDir $sub
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    Copy-Item (Join-Path (Join-Path $src $sub) '*.xml') $d -Force
+}
+$depDll = Join-Path $appDir 'ClassicToolbar.dll'
+L ('已复制到：' + $appDir)
+
+# 复制校验：宿主在运行时 Copy-Item 会**静默失败**，留下旧的 DLL ——
+# 用户会以为装了新版、其实跑的是旧版（本项目踩过）。
+$srcLen = (Get-Item (Join-Path $src 'ClassicToolbar.dll')).Length
+$depLen = 0
+if (Test-Path $depDll) { $depLen = (Get-Item $depDll).Length }
+if ($srcLen -ne $depLen) {
+    L ('错误：DLL 复制失败（源 ' + $srcLen + ' 字节，目标 ' + $depLen + ' 字节）—— 宿主可能还开着，请关掉后重装')
+    Write-Host ('DLL 复制失败：源 ' + $srcLen + ' 字节、目标 ' + $depLen + ' 字节。' ) -ForegroundColor Red
+    Write-Host '请关闭所有 WPS / Office 窗口后重新运行。' -ForegroundColor Red
+    Write-Host ''
+    exit 1
+}
+L ('DLL 复制校验通过：' + $depLen + ' 字节')
+
+# ---------- 2) 注册 COM 类 ----------
+$codeBase = 'file:///' + ($depDll -replace '\\', '/')
+foreach ($view in @('', 'WOW6432Node\')) {
+    $k = 'HKCU:\Software\Classes\' + $view + 'CLSID\' + $clsid + '\InprocServer32'
+    if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
+    New-ItemProperty -Path $k -Name '(default)'      -Value 'mscoree.dll'   -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $k -Name 'ThreadingModel' -Value 'Both'          -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $k -Name 'Assembly'       -Value $asmName        -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $k -Name 'Class'          -Value $progId         -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $k -Name 'RuntimeVersion' -Value 'v4.0.30319'    -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $k -Name 'CodeBase'       -Value $codeBase       -PropertyType String -Force | Out-Null
+    L ('已注册 CLSID：' + $k)
+}
+
+# ---------- 3) ProgID（"CLSID" 必须是子键，值名不能叫 CLSID） ----------
+$k2 = 'HKCU:\Software\Classes\' + $progId
+if (-not (Test-Path $k2)) { New-Item -Path $k2 -Force | Out-Null }
+Set-Item -Path $k2 -Value $progId
+$k2b = $k2 + '\CLSID'
+if (-not (Test-Path $k2b)) { New-Item -Path $k2b -Force | Out-Null }
+Set-Item -Path $k2b -Value $clsid
+L ('已注册 ProgID：' + $progId)
+
+# ---------- 4) MS Office 三宿主 ----------
+foreach ($app in @('Word', 'Excel', 'PowerPoint')) {
+    $k3 = 'HKCU:\Software\Microsoft\Office\' + $app + '\Addins\' + $progId
+    if (-not (Test-Path $k3)) { New-Item -Path $k3 -Force | Out-Null }
+    New-ItemProperty -Path $k3 -Name 'FriendlyName' -Value $friendly -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $k3 -Name 'Description'  -Value ($friendly + ' —— COM 加载项') -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $k3 -Name 'LoadBehavior' -Value 3 -PropertyType DWord -Force | Out-Null
+    L ('已登记 Office 加载项：' + $app)
+}
+
+# ---------- 5) WPS 白名单 ----------
+# WPS 只加载白名单里登记过的 COM 加载项（键名是 ProgID，值为空表示不限制版本）
+foreach ($comp in @('WPS', 'ET', 'WPP')) {
+    $kw = 'HKCU:\Software\Kingsoft\Office\' + $comp + '\AddinsWL'
+    if (-not (Test-Path $kw)) { New-Item -Path $kw -Force | Out-Null }
+    New-ItemProperty -Path $kw -Name $progId -Value '' -PropertyType String -Force | Out-Null
+    L ('已加入 WPS 白名单：' + $comp)
+}
+
+# ---------- 6) 回读 ----------
+L '--- 回读 ---'
+L ('  CLSID 存在：' + (Test-Path ('HKCU:\Software\Classes\CLSID\' + $clsid)))
+L ('  ProgID 存在：' + (Test-Path $k2))
+$lb = (Get-ItemProperty ('HKCU:\Software\Microsoft\Office\Excel\Addins\' + $progId) -ErrorAction SilentlyContinue).LoadBehavior
+L ('  Excel 加载项 LoadBehavior：' + [string]$lb)
+# 白名单存的是**值名**（不是子键）—— 所以要用 Get-ItemProperty 查，不能用 Test-Path
+$wlName = (Get-ItemProperty 'HKCU:\Software\Kingsoft\Office\ET\AddinsWL' -Name $progId -ErrorAction SilentlyContinue)
+L ('  WPS(ET) 白名单：' + [string](-not ($null -eq $wlName)))
+L ('  DLL 存在：' + (Test-Path $depDll))
+L '=== 完成 ==='
+
+Write-Host ''
+Write-Host '安装完成。' -ForegroundColor Green
+Write-Host '请重启 WPS / Word / Excel / PowerPoint，打开一个文档后查看「自定义工具栏2」选项卡。'
+Write-Host ''
+Write-Host ('详细日志：' + $log)

@@ -1,0 +1,507 @@
+// 宿主适配层：三宿主的差异（插符号 / 选区事件 / 表格专有命令）全部收在这里。
+// 依赖 GAC 里的 Office PIA（office.dll / Interop.Excel / Interop.Word / Interop.PowerPoint）。
+
+using System;
+using System.Windows.Forms;
+using Office = Microsoft.Office.Core;
+using Excel = Microsoft.Office.Interop.Excel;
+using Word = Microsoft.Office.Interop.Word;
+using Ppt = Microsoft.Office.Interop.PowerPoint;
+
+namespace ClassicToolbar
+{
+    internal enum HostKind { None, Word, Excel, PowerPoint }
+
+    internal abstract class HostAdapter
+    {
+        public HostKind Kind { get; protected set; }
+        public abstract Office.CommandBars Bars { get; }
+        public abstract void InsertSymbol(string s);
+        public abstract void HookEvents(Action onSelectionChanged);
+
+        // 字体 / 字号（自绘下拉用）。
+        // 为什么自己读：宿主原生 <comboBox idMso="Font"> 的宽度不可控，
+        // 而 WPS **无视 sizeString**（和它无视 showImage 是同一个毛病），
+        // 结果下拉占了半行。改成自绘 <dropDown> 才能控制宽度。
+        public virtual string GetFontName() { return ""; }
+        public virtual void SetFontName(string name) { }
+        public virtual double GetFontSize() { return 0; }
+        public virtual void SetFontSize(double pt) { }
+
+        // 宿主程序路径 —— 用来区分 WPS 与 MS Office（两者 Application.Name 都叫 "Microsoft Excel"）
+        public virtual string AppPath
+        {
+            get { return ""; }
+        }
+        public virtual string AppVersion
+        {
+            get { return ""; }
+        }
+
+        // 表格专有
+        public virtual bool IsSheet { get { return false; } }
+        public virtual bool GetPageBreakPressed() { return false; }
+        public virtual void TogglePageBreak() { }
+        public virtual void InsertRowsOrColumns(string tag) { }
+        public virtual void ShowPageSetup() { }
+
+        protected static void Fail(string msg)
+        {
+            MessageBox.Show(msg, "自定义工具栏2", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+        }
+    }
+
+    // ================================================================= Excel
+    internal sealed class ExcelHost : HostAdapter
+    {
+        private readonly Excel.Application app;
+
+        public ExcelHost(Excel.Application a) { app = a; Kind = HostKind.Excel; }
+        public override bool IsSheet { get { return true; } }
+        public override Office.CommandBars Bars { get { return app.CommandBars; } }
+        public override string AppPath { get { try { return app.Path; } catch { return ""; } } }
+        public override string AppVersion { get { try { return Convert.ToString(app.Version); } catch { return ""; } } }
+
+        // ⚠️ Excel 的 Application.Selection 是 **object**（不像 Word 那样强类型），
+        //    必须 as Excel.Range 才能访问 Font。
+        private Excel.Range Sel()
+        {
+            try { return app.Selection as Excel.Range; } catch { return null; }
+        }
+        public override string GetFontName()
+        {
+            try { var sel = Sel(); return sel == null ? "" : Convert.ToString(sel.Font.Name); }
+            catch { return ""; }
+        }
+        public override void SetFontName(string name)
+        {
+            try
+            {
+                var sel = Sel();
+                if (sel == null) { Fail("请先选中单元格，再设置字体。"); return; }
+                sel.Font.Name = name;
+            }
+            catch (Exception ex) { Fail("设置字体「" + name + "」失败：\n\n" + ex.Message); }
+        }
+        public override double GetFontSize()
+        {
+            try { var sel = Sel(); return sel == null ? 0 : Convert.ToDouble(sel.Font.Size); }
+            catch { return 0; }
+        }
+        public override void SetFontSize(double pt)
+        {
+            try
+            {
+                var sel = Sel();
+                if (sel == null) { Fail("请先选中单元格，再设置字号。"); return; }
+                sel.Font.Size = pt;
+            }
+            catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
+        }
+
+        // 符号追加到当前单元格末尾。
+        // ⚠️ 必须**模拟用户输入**（F2 进编辑 → 送字符 → 回车），不能用 Range.Value2 写：
+        // 程序写入不可撤销，还会清空撤销栈（见 Typing 的注释与 MEMORY 约定 28）。
+        // 而且要**延后**执行：回调执行时焦点还在功能区，那时敲键会打到功能区。
+        public override void InsertSymbol(string s)
+        {
+            Defer.Run(() => InsertSymbolNow(s), 220);
+        }
+
+        private void InsertSymbolNow(string s)
+        {
+            try
+            {
+                Excel.Range cell = app.ActiveCell;
+                if (cell == null)
+                {
+                    Fail("请先在表格里选中一个单元格。");
+                    return;
+                }
+
+                int row = cell.Row, col = cell.Column;
+                string addr = ColName(col) + row;
+                string before = "";
+                try { before = Convert.ToString(cell.Value2); } catch { }
+
+                // 注入按键必须同时满足两个条件，否则会被宿主丢弃：
+                //   ① 我们的回调已经返回（宿主回到空闲）；② 从**非 UI 线程**注入。
+                // 所以丢到线程池上延迟注入，稍后再回到 UI 线程校验结果。
+                Connect.Log("InsertSymbol: scheduling typed insert for " + addr);
+                Defer.TypeOnPool(() =>
+                {
+                    Typing.PressVirtualKey(0x71);   // F2: 进编辑态（光标停在原内容末尾）
+                    Typing.TypeUnicode(s);          // 敲出符号（Unicode 注入，与键盘布局无关）
+                    Typing.PressVirtualKey(0x0D);   // 回车提交 = 真正的用户编辑 → 可撤销
+                }, 150);
+
+                Defer.Run(() => AfterInsertCheck(addr, before, s), 900);
+            }
+            catch (Exception ex)
+            {
+                Connect.Log("InsertSymbol(excel) failed: " + ex.Message);
+                Fail("符号追加失败。");
+            }
+        }
+
+        private void AfterInsertCheck(string addr, string before, string s)
+        {
+            try
+            {
+                // 回车会把活动单元格往下挪一格，把它挪回原处（改选区不影响撤销栈）
+                try { app.Range[addr].Select(); } catch { }
+
+                string after = "";
+                try { after = Convert.ToString(app.Range[addr].Value2); } catch { }
+                if (after == before)
+                {
+                    Connect.Log("InsertSymbol(excel) no change at " + addr + " (before=" + before + ")");
+                    Fail("没能写进这个单元格。\r\n\r\n工作表被保护、或单元格正处于编辑态时都可能这样：\r\n请取消保护 / 按 Esc 退出编辑后重试。");
+                    return;
+                }
+                Connect.Log("InsertSymbol(excel typed) ok: " + s + "  " + addr + "=" + after);
+            }
+            catch (Exception ex)
+            {
+                Connect.Log("AfterInsertCheck failed: " + ex.Message);
+            }
+        }
+
+        public override void HookEvents(Action cb)
+        {
+            try { app.SheetSelectionChange += (sh, target) => cb(); } catch { }
+            try { app.SheetActivate += (sh) => cb(); } catch { }
+            try { app.WindowActivate += (wb, wn) => cb(); } catch { }
+        }
+
+        public override bool GetPageBreakPressed()
+        {
+            try { return app.ActiveWindow.View == Excel.XlWindowView.xlPageBreakPreview; }
+            catch { return false; }
+        }
+
+        // Excel 没有"页面设置"的 idMso，用内置对话框（xlDialogPageSetup）。
+        // 只弹对话框、不改内容，所以不影响撤销栈。
+        public override void ShowPageSetup()
+        {
+            try
+            {
+                app.Dialogs[Excel.XlBuiltInDialog.xlDialogPageSetup].Show(Type.Missing);
+                Connect.Log("ShowPageSetup(excel) ok");
+            }
+            catch (Exception ex)
+            {
+                Connect.Log("ShowPageSetup(excel) failed: " + ex.Message);
+                Fail("打开「页面设置」失败。");
+            }
+        }
+
+        public override void TogglePageBreak()
+        {
+            try
+            {
+                if (app.ActiveWindow.View == Excel.XlWindowView.xlPageBreakPreview)
+                { app.ActiveWindow.View = Excel.XlWindowView.xlNormalView; }
+                else
+                { app.ActiveWindow.View = Excel.XlWindowView.xlPageBreakPreview; }
+            }
+            catch { Fail("切换分页预览失败。"); }
+        }
+
+        // 与 WPS 版/VBA 版同一套语义：直接插，插到下方/右侧就先把选区移到目标位置。
+        //
+        // ⚠️ 必须走**原生命令**（ExecuteMso SheetRowsInsert / SheetColumnsInsert），
+        // 不能用对象模型的 EntireRow.Insert：Excel 对"程序化修改"会**清空撤销栈**
+        // （用户实测：撤销不了，且之前的历史一起没了）。原生命令则完全参与撤销栈。
+        // 原生命令插在**选区上方/左侧**，所以"下方/右侧"先把选区挪到目标行/列。
+        public override void InsertRowsOrColumns(string tag)
+        {
+            try
+            {
+                Excel.Range sel = app.Selection as Excel.Range;
+                if (sel == null) { Fail("请先在表格里选中一个单元格。"); return; }
+
+                int nRows = 1, nCols = 1;
+                try { nRows = sel.Rows.Count; } catch { }
+                try { nCols = sel.Columns.Count; } catch { }
+                if (nRows < 1) { nRows = 1; }
+                if (nCols < 1) { nCols = 1; }
+
+                string mso = null, addr = null;
+                switch (tag)
+                {
+                    case "RowAbove":
+                        mso = "SheetRowsInsert";
+                        addr = "A" + sel.Row + ":A" + (sel.Row + nRows - 1);
+                        break;
+                    case "RowBelow":
+                        mso = "SheetRowsInsert";
+                        addr = "A" + (sel.Row + nRows) + ":A" + (sel.Row + 2 * nRows - 1);
+                        break;
+                    case "ColLeft":
+                        mso = "SheetColumnsInsert";
+                        addr = ColName(sel.Column) + "1:" + ColName(sel.Column + nCols - 1) + "1";
+                        break;
+                    case "ColRight":
+                        mso = "SheetColumnsInsert";
+                        addr = ColName(sel.Column + nCols) + "1:" + ColName(sel.Column + 2 * nCols - 1) + "1";
+                        break;
+                    default:
+                        return;
+                }
+
+                // 原生命令作用于选区，所以先把选区放到目标行/列上
+                app.Range[addr].Select();
+
+                if (Convert.ToBoolean(app.CommandBars.GetEnabledMso(mso)))
+                {
+                    app.CommandBars.ExecuteMso(mso);
+                    Connect.Log("InsertRC native " + mso + " tag=" + tag + " addr=" + addr);
+                    return;
+                }
+                Connect.Log("InsertRC native " + mso + " DISABLED, falling back to object model");
+                InsertRowsOrColumnsFallback(tag, nRows, nCols);
+            }
+            catch (Exception ex)
+            {
+                Connect.Log("InsertRC failed: " + ex.Message);
+                Fail("插入失败。请先在表格里选中一个单元格（不要处在双击编辑状态），再试一次。");
+            }
+        }
+
+        // 仅当原生命令不可用时才用（代价：撤销栈会被清空）
+        private void InsertRowsOrColumnsFallback(string tag, int nRows, int nCols)
+        {
+            Excel.Range sel = app.Selection as Excel.Range;
+            if (sel == null) { return; }
+            switch (tag)
+            {
+                case "RowAbove":
+                    sel.EntireRow.Insert(Excel.XlInsertShiftDirection.xlShiftDown, Type.Missing);
+                    break;
+                case "RowBelow":
+                    {
+                        int lastRow = sel.Row + nRows - 1;
+                        string addr = "A" + (lastRow + 1) + ":A" + (lastRow + nRows);
+                        app.Range[addr].EntireRow.Insert(Excel.XlInsertShiftDirection.xlShiftDown, Type.Missing);
+                        break;
+                    }
+                case "ColLeft":
+                    sel.EntireColumn.Insert(Excel.XlInsertShiftDirection.xlShiftToRight, Type.Missing);
+                    break;
+                case "ColRight":
+                    {
+                        int lastCol = sel.Column + nCols - 1;
+                        string addr = ColName(lastCol + 1) + "1:" + ColName(lastCol + nCols) + "1";
+                        app.Range[addr].EntireColumn.Insert(Excel.XlInsertShiftDirection.xlShiftToRight, Type.Missing);
+                        break;
+                    }
+            }
+        }
+
+        private static string ColName(int col)
+        {
+            string s = "";
+            while (col > 0)
+            {
+                int r = (col - 1) % 26;
+                s = (char)('A' + r) + s;
+                col = (col - 1) / 26;
+            }
+            return s;
+        }
+
+        // Application.SendKeys 的转义：这些字符是"控制键"语法，要放进大括号里
+        private static string VbaSendKeys(string s)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in s)
+            {
+                switch (c)
+                {
+                    case '+': case '^': case '%': case '~': case '(': case ')':
+                        sb.Append('{').Append(c).Append('}');
+                        break;
+                    case '{': sb.Append("{{}"); break;
+                    case '}': sb.Append("{}}"); break;
+                    default: sb.Append(c); break;
+                }
+            }
+            return sb.ToString();
+        }
+    }
+
+    // ================================================================= Word
+    internal sealed class WordHost : HostAdapter
+    {
+        private readonly Word.Application app;
+
+        public WordHost(Word.Application a) { app = a; Kind = HostKind.Word; }
+        public override Office.CommandBars Bars { get { return app.CommandBars; } }
+        public override string AppPath { get { try { return app.Path; } catch { return ""; } } }
+        public override string AppVersion { get { try { return Convert.ToString(app.Version); } catch { return ""; } } }
+
+        public override string GetFontName()
+        {
+            try { return Convert.ToString(app.Selection.Font.Name); } catch { return ""; }
+        }
+        public override void SetFontName(string name)
+        {
+            try { app.Selection.Font.Name = name; }
+            catch (Exception ex) { Fail("设置字体「" + name + "」失败：\n\n" + ex.Message); }
+        }
+        public override double GetFontSize()
+        {
+            try { return Convert.ToDouble(app.Selection.Font.Size); } catch { return 0; }
+        }
+        public override void SetFontSize(double pt)
+        {
+            try { app.Selection.Font.Size = (float)pt; }
+            catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
+        }
+
+        public override void InsertSymbol(string s)
+        {
+            try { app.Selection.TypeText(s); Connect.Log("InsertSymbol(word) ok: " + s); return; }
+            catch (Exception e1) { Connect.Log("word TypeText failed: " + e1.Message); }
+            try { app.Selection.InsertAfter(s); Connect.Log("InsertSymbol(word/InsertAfter) ok: " + s); return; } catch { }
+            try { app.Selection.Range.InsertAfter(s); Connect.Log("InsertSymbol(word/Range) ok: " + s); return; } catch { }
+            Fail("插入符号失败。请确认光标在文档正文里（不要在页眉/页脚编辑框外），再点一次。");
+        }
+
+        public override void HookEvents(Action cb)
+        {
+            try { app.WindowSelectionChange += (sel) => cb(); } catch { }
+            try { app.WindowActivate += (doc, wn) => cb(); } catch { }
+        }
+
+        // 光标是否在表格单元格里（决定「单元格对齐方式」按钮可用 / 置灰）。
+        // 用 Selection.Cells 探测：不在表格里宿主会直接抛 COM 异常，抓住就算"不在"。
+        public bool InTableCell()
+        {
+            try { return app.Selection.Cells.Count > 0; }
+            catch { return false; }
+        }
+
+        // 当前单元格在"九宫格对齐"里的位置，行主序 0..8（0-2 靠上、3-5 中部、6-8 靠下），
+        // 对应功能区那 9 个 TableCellAlign* 命令。光标不在表格里、或选区跨了不同对齐的
+        // 单元格（宿主返回 wdUndefined）时返回 -1 —— 画廊就一项都不高亮。
+        // 竖向 wdCellAlignVertical Top=0 / Center=1 / Bottom=3；
+        // 横向 wdAlignParagraph Center=1、Right=2、其余（左/两端）都算第 0 列
+        //（"左"这一列原生命令实际落在两端对齐上，见安装说明坑 24）。
+        public int GetCellAlignIndex()
+        {
+            try
+            {
+                Word.Cells cells = app.Selection.Cells;
+                int v = (int)cells.VerticalAlignment;
+                int h = (int)app.Selection.ParagraphFormat.Alignment;
+
+                int row;
+                if (v == 0) { row = 0; }
+                else if (v == 1) { row = 1; }
+                else if (v == 3) { row = 2; }
+                else { return -1; }
+
+                int col;
+                if (h == 1) { col = 1; }
+                else if (h == 2) { col = 2; }
+                else { col = 0; }
+
+                return row * 3 + col;
+            }
+            catch { return -1; }
+        }
+    }
+
+    // ================================================================= PowerPoint
+    internal sealed class PptHost : HostAdapter
+    {
+        private readonly Ppt.Application app;
+
+        public PptHost(Ppt.Application a) { app = a; Kind = HostKind.PowerPoint; }
+        public override Office.CommandBars Bars { get { return app.CommandBars; } }
+        public override string AppPath { get { try { return app.Path; } catch { return ""; } } }
+        public override string AppVersion { get { try { return Convert.ToString(app.Version); } catch { return ""; } } }
+
+        // 演示里字体挂在 TextRange 上；只选中形状（没进文本）时取不到，抛异常由上层兜住。
+        private Ppt.TextRange SelTextRange()
+        {
+            try { return app.ActiveWindow.Selection.TextRange; } catch { return null; }
+        }
+        public override string GetFontName()
+        {
+            try { var tr = SelTextRange(); return tr == null ? "" : Convert.ToString(tr.Font.Name); }
+            catch { return ""; }
+        }
+        public override void SetFontName(string name)
+        {
+            try
+            {
+                var tr = SelTextRange();
+                if (tr == null) { Fail("请先选中文本框里的文字，再设置字体。"); return; }
+                tr.Font.Name = name;
+            }
+            catch (Exception ex) { Fail("设置字体「" + name + "」失败：\n\n" + ex.Message); }
+        }
+        public override double GetFontSize()
+        {
+            try { var tr = SelTextRange(); return tr == null ? 0 : Convert.ToDouble(tr.Font.Size); }
+            catch { return 0; }
+        }
+        public override void SetFontSize(double pt)
+        {
+            try
+            {
+                var tr = SelTextRange();
+                if (tr == null) { Fail("请先选中文本框里的文字，再设置字号。"); return; }
+                tr.Font.Size = (float)pt;
+            }
+            catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
+        }
+
+        // 符号插到光标处。
+        // 文本框处于编辑态时**模拟键盘输入**（可撤销、插在光标处；延后到焦点回到文档再敲）；
+        // 只选中形状（未进编辑态）时宿主不允许写入，给出提示——与旧版行为一致。
+        public override void InsertSymbol(string s)
+        {
+            bool textEditing = false;
+            try
+            {
+                Ppt.Selection sel = app.ActiveWindow.Selection;
+                textEditing = (sel != null && sel.Type == Ppt.PpSelectionType.ppSelectionText);
+            }
+            catch (Exception e1) { Connect.Log("ppt selection check failed: " + e1.Message); }
+
+            if (textEditing)
+            {
+                // 同样是"注入按键"：必须从**非 UI 线程**、在我们的回调返回之后注入，
+                // 否则会被宿主丢弃（见 Typing.Defer 的说明）。
+                Defer.TypeOnPool(() =>
+                {
+                    Typing.TypeUnicode(s);
+                    Connect.Log("InsertSymbol(ppt typed) ok: " + s);
+                }, 150);
+                return;
+            }
+
+            // 兜底：程序写入（本路径不可撤销）
+            try
+            {
+                app.ActiveWindow.Selection.TextRange.InsertAfter(s);
+                Connect.Log("InsertSymbol(ppt/InsertAfter) ok: " + s);
+                return;
+            }
+            catch { }
+
+            Fail("插入符号失败。\r\n\r\n演示文稿需要先**双击进入文本框**、把光标放到要插入的位置，再点符号。");
+        }
+
+        public override void HookEvents(Action cb)
+        {
+            // 只挂 WindowSelectionChange：VBA 版实测 PPT 同时声明
+            // WindowSelectionChange + WindowActivate 会让工程编译失败。
+            try { app.WindowSelectionChange += (sel) => cb(); } catch { }
+        }
+    }
+}

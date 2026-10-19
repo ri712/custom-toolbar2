@@ -1,0 +1,18 @@
+# 统一换行符，避免跨机器 checkout 出问题
+* text=auto
+
+# Windows 脚本必须是 CRLF（.bat 用 LF 会让 cmd 别扭）
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+
+# 源码与文档
+*.cs  text eol=crlf
+*.xml text eol=lf
+*.md  text eol=lf
+*.txt text eol=lf
+
+# 二进制
+*.dll binary
+*.png binary
+*.ico binary

@@ -1,0 +1,30 @@
+# 构建产物
+ms-office/com/dist/
+ms-office/com/_*.log
+ms-office/com/*.log
+*.bak-*
+*.pdb
+obj/
+bin/
+
+# 开发期的实验脚本与截图（不进仓库）
+ms-office/build/
+ms-office/com/_*.ps1
+ms-office/com/probe-*.ps1
+ms-office/com/check-*.ps1
+ms-office/com/*.png
+ms-office/com/_shots/
+ms-office/dist/
+
+# 本地测试文档
+~$*
+*.xlsx
+*.doc
+*.docx
+
+# 工作区数据
+.workbuddy/
+
+# 系统
+Thumbs.db
+desktop.ini

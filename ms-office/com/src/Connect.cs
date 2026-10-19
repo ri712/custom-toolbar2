@@ -1,0 +1,1141 @@
+// 自定义工具栏2 (Custom Toolbar for Microsoft Office) —— COM 加载项
+//
+// 为什么是 COM 而不是 VBA 加载宏（2026-10-13 决定，实测依据）：
+//   * COM 加载项的选项卡会出现在「文件 → 选项 → 自定义功能区」列表里（可勾选/隐藏），
+//     VBA 加载宏（customUI 部件）不会；
+//   * WPS 只加载"白名单里登记过"的 COM 加载项，所以本加载项**不会**被 WPS 加载
+//     （VBA 加载宏放在 XLSTART 里则会被 WPS 兼容模式扫到）。
+//
+// 注册（按用户，无需管理员）：见同目录 build-com.ps1。
+// 功能区 XML 直接复用 src\ribbon\*.xml（编译成嵌入资源），保持与 VBA 版同一份来源。
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Extensibility;                  // IDTExtensibility2
+using Office = Microsoft.Office.Core;  // IRibbonExtensibility / IRibbonControl / IRibbonUI
+using Excel = Microsoft.Office.Interop.Excel;
+using Word = Microsoft.Office.Interop.Word;
+using Ppt = Microsoft.Office.Interop.PowerPoint;
+
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyTitle("Custom Toolbar for Microsoft Office")]
+[assembly: AssemblyDescription("自定义工具栏2 —— COM 加载项（Word / Excel / PowerPoint）")]
+
+namespace ClassicToolbar
+{
+    [ComVisible(true)]
+    [Guid("7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70")]
+    [ProgId("ClassicToolbar.Connect")]
+    // 不要用 ClassInterfaceType.None：功能区回调（OnAddinLoad/OnMso/...）不属于任何接口，
+    // None 模式下 IDispatch 找不到它们，Office 会静默地一个都不调用（选项卡却照常渲染）。
+    [ClassInterface(ClassInterfaceType.AutoDual)]
+    public class Connect : IDTExtensibility2, Office.IRibbonExtensibility
+    {
+        // ---------------------------------------------------------------- 状态
+        private HostAdapter mHost;
+        private Office.IRibbonUI mRibbon;
+
+        // 符号栏
+        private List<string> mList;
+        private bool mEditMode;
+        private List<string> mBackup;
+        private bool mHasBackup;
+        private int mPick = -1;
+        private int mClickIdx;
+        private DateTime mClickTime = DateTime.MinValue;
+        private const double DblClickSec = 0.35;
+
+        // 格式组按下态缓存
+        private static readonly string[] FmtIds = new string[]
+        {
+            "fmtBold", "fmtItalic", "fmtUnderline",
+            "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify",
+            "fmtSuper", "fmtSub",
+            "fmtMerge",                  // 仅 Excel：合并居中
+            "cmdFormatPainter",           // 格式刷（自定义开关按钮，靠这里刷新按下态）
+            "tblDraw", "tblEraser"       // 仅 Word：绘制表格 / 橡皮擦
+        };
+        private static readonly string[] FmtTags = new string[]
+        {
+            "Bold", "Italic", "Underline",
+            "AlignLeft", "AlignCenter", "AlignRight", "AlignJustify",
+            "Superscript", "Subscript",
+               "MergeCenter",
+               "FormatPainter",
+               "TableDrawTable", "TableEraser"
+           };
+        private readonly bool[] mFmtState = new bool[12];
+        // 分页预览（Excel）：回调是 GetPageBreakPressed，不进上面的 tag 循环，单独缓存
+        private bool mPageBreakState;
+        private bool mPageBreakSeen;
+        private bool mFmtSeen;
+        // 格式刷"连续模式"（模拟原生双击保持）
+        private DateTime mPainterClickAt = DateTime.MinValue;
+        private bool mPainterSticky;
+        // 字体/字号下拉标签的缓存（只在值真变了才 Invalidate，避免闪烁）
+        private string mLastFont;
+        private double mLastSize = -1;
+        // 单元格对齐画廊（Word）：当前高亮的项，-1 = 不在表格里/取值不确定，单独缓存
+        private int mAlignState = -1;
+        private bool mAlignSeen;
+        // 同一按钮的可用态：光标不在表格里时整个画廊置灰
+        private bool mAlignEnabled;
+
+        // 撤消 / 恢复的可用态（2026-10-14：用户要求"实时更新状态"= 该置灰时置灰）。
+        // 撤销栈**没有任何可订阅的事件**，宿主也不给我们通知，所以只能靠一个 UI 线程
+        // 定时器轮询 GetEnabledMso，并且**只在状态真的变了的时候**才 InvalidateControl
+        // （每次 tick 都无条件 Invalidate 会让按钮闪烁、并拖慢整个功能区重绘）。
+        // 定时器同时是"永久禁用"这个历史陷阱的解药：即使首次求值求错了，
+        // 最多 400ms 后就会被纠正回来。
+        private static readonly string[] UndoIds = new string[] { "cmdUndo", "cmdRedo" };
+        private static readonly string[] UndoTags = new string[] { "Undo", "Redo" };
+        private readonly bool[] mUndoState = new bool[2];
+        private bool mUndoSeen;
+        private System.Windows.Forms.Timer mUndoTimer;
+        private const int UndoPollMs = 400;
+
+        // ---------------------------------------------------------------- IDTExtensibility2
+        public void OnConnection(object Application, ext_ConnectMode ConnectMode, object AddInInst, ref Array custom)
+        {
+            try
+            {
+                mHost = CreateAdapter(Application);
+                Log("OnConnection host=" + (mHost == null ? "unknown" : mHost.Kind.ToString()));
+                if (mHost != null) { mHost.HookEvents(RefreshAll); }
+                StartUndoTimer();
+            }
+            catch (Exception ex) { Log("OnConnection failed: " + ex.Message); }
+        }
+
+        public void OnDisconnection(ext_DisconnectMode RemoveMode, ref Array custom)
+        {
+            StopUndoTimer();
+            mHost = null; mRibbon = null;
+            Log("OnDisconnection");
+        }
+
+        public void OnAddInsUpdate(ref Array custom) { }
+        public void OnBeginShutdown(ref Array custom) { }
+        public void OnStartupComplete(ref Array custom) { }
+
+        private static HostAdapter CreateAdapter(object application)
+        {
+            // 用接口转换（QI）判宿主：COM 对象的 GetType() 只会给出 __ComObject。
+            try { return new ExcelHost((Excel.Application)application); } catch { }
+            try { return new WordHost((Word.Application)application); } catch { }
+            try { return new PptHost((Ppt.Application)application); } catch { }
+            return null;
+        }
+
+        // ---------------------------------------------------------------- IRibbonExtensibility
+
+        // 用 Application.Path 区分 WPS 与 MS Office。
+        // （两宿主的 Application.Name 都是 "Microsoft Excel"，不能用；
+        //   读不到 Path 时按 **Office** 处理 —— 用那份保守的 XML，宁可少功能也别丢 tab。）
+        private bool IsWpsHost()
+        {
+            string pth = "";
+            string ver = "";
+            try { pth = mHost == null ? "" : (mHost.AppPath ?? ""); } catch { }
+            try { ver = mHost == null ? "" : (mHost.AppVersion ?? ""); } catch { }
+
+            string low = pth.ToLowerInvariant();
+            bool wps = low.Contains("kingsoft") || low.Contains("wps office");
+
+            // ⚠️ WPS **表格** 的 Application.Path 实测取得到、但**不含 kingsoft**
+            //    （它整体模仿 Excel，连 Path 都报 Office 的路径）→ 光看 Path 会误判成 Office。
+            //    所以再按版本号判一次：WPS 自报 12.0（兼容 Office 2007），MS Office 2016+ 是 16.0。
+            if (!wps && (ver.StartsWith("12.") || ver.StartsWith("11.") || ver.StartsWith("10.")))
+            { wps = true; }
+
+            Log("IsWpsHost: path=[" + pth + "] version=[" + ver + "] -> " + (wps ? "WPS" : "Office"));
+            return wps;
+        }
+
+        public string GetCustomUI(string RibbonID)
+        {
+            string res = "ClassicToolbar.ribbon.word.xml";
+            string host = "word";
+            string id = RibbonID == null ? "" : RibbonID;
+            if (id.IndexOf("Excel", StringComparison.OrdinalIgnoreCase) >= 0) { res = "ClassicToolbar.ribbon.excel.xml"; host = "excel"; }
+            else if (id.IndexOf("PowerPoint", StringComparison.OrdinalIgnoreCase) >= 0) { res = "ClassicToolbar.ribbon.ppt.xml"; host = "ppt"; }
+
+            // ⚠️ 优先读**外部 XML 文件**：%APPDATA%\ClassicToolbar\ribbon\<host>.xml
+            //
+            //    为什么：ribbon 是内嵌资源，改一次就得重新编译 DLL —— 而编译又要求
+            //    关掉宿主（DLL 被映射着，Copy-Item 会静默失败）。改个按钮宽度要走
+            //    "关 WPS → 编译 → 开 WPS" 这一整套，迭代成本太高。
+            //    改成外部文件优先之后就只需要**重启宿主**，不必编译。
+            //
+            //    没找到外部文件（或为空）就退回内嵌资源 —— 发布时靠这个兜底。
+            try
+            {
+                // ⚠️ 分两套：WPS 与 MS Office 的 CustomUI 严格程度不同 ——
+                //    同一份 XML，WPS 接受、Office 会整份拒收（且静默）。
+                //    WPS   → ribbon\         （编译时从 src 同步，功能最新）
+                //    Office→ ribbon-office\  （放"已验证可用"的那份，编译不覆盖）
+                string sub = IsWpsHost() ? "ribbon" : "ribbon-office";
+                string dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "ClassicToolbar", sub);
+                string ext = Path.Combine(dir, host + ".xml");
+                if (File.Exists(ext))
+                {
+                    string txt = File.ReadAllText(ext, System.Text.Encoding.UTF8);
+                    if (txt.Trim().Length > 0)
+                    {
+                        Log("GetCustomUI " + id + " -> 外部文件 " + ext + " (" + txt.Length + " 字符)");
+                        return txt;
+                    }
+                    Log("外部 XML 为空，退回内嵌资源：" + ext);
+                }
+                else
+                {
+                    Log("外部 XML 不存在，用内嵌资源：" + ext);
+                }
+            }
+            catch (Exception ex) { Log("读外部 XML 失败，用内嵌资源: " + ex.Message); }
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                using (Stream s = asm.GetManifestResourceStream(res))
+                {
+                    if (s == null) { Log("resource missing: " + res); return ""; }
+                    using (StreamReader r = new StreamReader(s, System.Text.Encoding.UTF8))
+                    { return r.ReadToEnd(); }
+                }
+            }
+            catch (Exception ex) { Log("GetCustomUI failed: " + ex.Message); return ""; }
+        }
+
+        // ---------------------------------------------------------------- 功能区加载 / 通用命令
+        public void OnAddinLoad(Office.IRibbonUI ribbon)
+        {
+            mRibbon = ribbon;
+            Log("OnAddinLoad");
+
+            // 让宿主一打开就切到本加载项的选项卡。
+            // ⚠️ 立刻调用可能太早（功能区还没建好）→ 再延后补一次。
+            // ⚠️ WPS 未必实现了 IRibbonUI.ActivateTab —— 成败都写日志，一眼能看出来。
+            // 实测：立刻调用会抛 E_FAIL（功能区还没建好）；
+            //       300ms 时"调用成功"但界面没反应 —— 说明那时功能区仍未渲染完。
+            //       于是把重试推到 1s / 2.5s（用户此时已经在看界面了）。
+            if (AutoShowEnabled())
+            {
+                ActivateOurTab("OnAddinLoad");
+                try
+                {
+                    Defer.Run(() => ActivateOurTab("延迟 1000ms"), 1000);
+                    Defer.Run(() => ActivateOurTab("延迟 2500ms"), 2500);
+                }
+                catch { }
+            }
+            else
+            {
+                Log("OnAddinLoad: 自动切换已关闭（开关在「常用」组）");
+            }
+            RefreshBar();
+            RefreshFmtState();
+            // 首次求值：把撤消/恢复的可用态读准，然后由定时器负责后续变化。
+            PollUndoRedo();
+            StartUndoTimer();
+        }
+
+        // 撤消 / 恢复：自定义按钮 → ExecuteMso 转发（转发前再查一次可用态，防御性）。
+        // 可用态由 GetUndoEnabled / GetRedoEnabled + 400ms 轮询提供，见 UndoIds 处注释。
+        // ---------------- 「打开时自动切换选项卡」开关 ----------------
+        // 设置存成一个小文件（不用注册表，跟着加载项目录走）：
+        //   %APPDATA%\ClassicToolbar\auto-show-tab.txt   内容 "1"/"0"
+        // 文件不存在时按**开**处理（保持既有行为）。
+        // **WPS 与 MS Office 各存各的**（用户要求分别控制）：
+        //   auto-show-tab-wps.txt    /  auto-show-tab-office.txt
+        // 由 IsWpsHost() 决定读写哪一份；文件不存在时按"开"处理。
+        private string AutoShowHostKey() { return IsWpsHost() ? "wps" : "office"; }
+        private static string AutoShowFile(string hostKey)
+        {
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ClassicToolbar", "auto-show-tab-" + hostKey + ".txt");
+        }
+        private bool AutoShowEnabled()
+        {
+            try
+            {
+                string f = AutoShowFile(AutoShowHostKey());
+                if (!File.Exists(f)) { return true; }
+                return File.ReadAllText(f).Trim() != "0";
+            }
+            catch { return true; }
+        }
+        private void SetAutoShow(bool on)
+        {
+            try
+            {
+                string key = AutoShowHostKey();
+                File.WriteAllText(AutoShowFile(key), on ? "1" : "0");
+                Log("SetAutoShow: " + key + " -> " + (on ? "1" : "0"));
+            }
+            catch (Exception ex) { Log("SetAutoShow failed: " + ex.Message); }
+        }
+
+        // toggleButton 的 getPressed
+        public bool GetAutoShowPressed(Office.IRibbonControl control) { return AutoShowEnabled(); }
+
+        // ⚠️ toggleButton 的 onAction 必读 **(control, pressed)** 两个参数
+        public void OnToggleAutoShow(Office.IRibbonControl control, bool pressed)
+        {
+            SetAutoShow(pressed);
+            Log("OnToggleAutoShow: 自动切换 -> " + (pressed ? "开" : "关"));
+            try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdAutoShowTab"); } } catch { }
+            // 刚打开开关时立刻切过去，让用户马上看到效果
+            if (pressed) { ActivateOurTab("开关打开"); }
+        }
+
+        // 切到本加载项的选项卡。宿主要是不支持，会抛异常 —— 记日志，不打扰用户。
+        private const string OurTabId = "tabClassicToolbar";
+        private void ActivateOurTab(string why)
+        {
+            if (mRibbon == null) { Log("ActivateTab(" + why + "): ribbonUI 为空"); return; }
+            try
+            {
+                mRibbon.ActivateTab(OurTabId);
+                Log("ActivateTab(" + why + "): 已调用 " + OurTabId);
+            }
+            catch (Exception ex) { Log("ActivateTab(" + why + ") 失败: " + ex.Message); }
+        }
+
+        public void OnMso(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null || mHost.Bars == null) { return; }
+                if (Convert.ToBoolean(mHost.Bars.GetEnabledMso(control.Tag)))
+                { mHost.Bars.ExecuteMso(control.Tag); }
+                // 执行完立刻刷新一次（等宿主真正提交；万一早了一步，定时器 400ms 内会补上）
+                PollUndoRedo();
+            }
+            catch (Exception ex) { Log("OnMso failed: " + ex.Message); }
+        }
+
+        // ============================================================
+        // 字体 / 字号：自绘下拉
+        //
+        // 为什么自绘：宿主原生 <comboBox idMso="Font"> 的宽度由宿主决定，
+        // 而 **WPS 无视 sizeString**（和它无视 showImage 是同一个毛病），
+        // 结果字体下拉占了半行。
+        //
+        // 为什么用 <dropDown> 而不是 <comboBox>：comboBox 有"自由输入状态" ——
+        // 用户选过一次之后宿主就保留那段文字、不再调 getText，Invalidate 也清不掉
+        // （JS 版为此改用 menu，结论记在 MEMORY）。dropDown 是纯列表，没有这个状态。
+        //
+        // 标签走 **getLabel**：它对任意字符串都生效（不限于列表里已有的值），
+        // 所以文档里用了列表外的字体也能如实显示。
+        // ============================================================
+
+        private static string[] sFonts;
+
+        // 常用中文字体排前面（系统字体按名字排会很乱）
+        private static readonly string[] FONT_HEAD = {
+            "宋体", "黑体", "楷体", "仿宋", "微软雅黑", "等线",
+            "华文中宋", "新宋体", "幼圆", "隶书", "Times New Roman", "Arial"
+        };
+        private static readonly string[] CN_SIZES = {
+            "初号", "小初", "一号", "小一", "二号", "小二", "三号", "小三",
+            "四号", "小四", "五号", "小五", "六号", "小六", "七号", "八号"
+        };
+        private static readonly double[] CN_PTS = {
+            42, 36, 26, 24, 22, 18, 16, 15, 14, 12, 10.5, 9, 7.5, 6.5, 5.5, 5
+        };
+        private static readonly double[] NUM_SIZES = {
+            8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 72
+        };
+
+        /// 系统已安装字体 + 常用字体（惰性构建：读系统字体有开销）。
+        private static string[] FontList()
+        {
+            if (sFonts != null) { return sFonts; }
+            try
+            {
+                var list = new System.Collections.Generic.List<string>();
+                foreach (var h in FONT_HEAD) { list.Add(h); }
+                foreach (System.Drawing.FontFamily f in System.Drawing.FontFamily.Families)
+                {
+                    string n = null;
+                    try { n = f.GetName(0x0804); } catch { }          // 0x0804 = 简体中文
+                    if (string.IsNullOrEmpty(n)) { try { n = f.Name; } catch { } }
+                    if (!string.IsNullOrEmpty(n) && !list.Contains(n)) { list.Add(n); }
+                }
+                sFonts = list.ToArray();
+            }
+            catch { sFonts = FONT_HEAD; }
+            return sFonts;
+        }
+
+        private string CurFont()
+        {
+            try { return mHost == null ? "" : (mHost.GetFontName() ?? ""); } catch { return ""; }
+        }
+
+        // 标签固定显示「字体」——当前值由下拉框自己显示（getSelectedItemIndex）。
+        // 用户明确要求左边是固定词，不是一个会变的字体名。
+        public string GetFontLabel(Office.IRibbonControl c) { return "字体"; }
+        public int GetFontCount(Office.IRibbonControl c) { return FontList().Length; }
+        public string GetFontItemLabel(Office.IRibbonControl c, int index)
+        {
+            var L = FontList();
+            return (index >= 0 && index < L.Length) ? L[index] : "";
+        }
+        public int GetFontSelectedIndex(Office.IRibbonControl c)
+        {
+            try
+            {
+                string cur = CurFont();
+                if (string.IsNullOrEmpty(cur)) { return -1; }
+                var L = FontList();
+                for (int i = 0; i < L.Length; i++)
+                {
+                    if (string.Equals(L[i], cur, StringComparison.OrdinalIgnoreCase)) { return i; }
+                }
+            }
+            catch { }
+            return -1;
+        }
+        // ⚠️ 参数个数必须和控件类型匹配，否则宿主**静默不调用**（日志里一条都没有）。
+        //    dropDown 与 gallery 同族，按 (control, id, index) 声明才被调用。
+        public string GetFontItemID(Office.IRibbonControl c, int index)
+        {
+            var L = FontList();
+            return (index >= 0 && index < L.Length) ? L[index] : "";
+        }
+        public void OnPickFontFromList(Office.IRibbonControl c, string id, int index)
+        {
+            try
+            {
+                string name = id;
+                if (string.IsNullOrEmpty(name)) { name = GetFontItemID(c, index); }
+                if (mHost == null || string.IsNullOrEmpty(name)) { return; }
+                mHost.SetFontName(name);
+                Log("OnPickFontFromList: " + name + " (index=" + index + ")");
+                // ⚠️ 选完**必须主动刷新**：getLabel 只在 InvalidateControl 时才重算，
+                //    否则标签会停在旧字体上（框里变了、左边文字没变）。
+                try { if (mRibbon != null) { mRibbon.InvalidateControl("fontBox"); } } catch { }
+                mLastFont = null;      // 让 RefreshFmtState 下一轮重新比对
+            }
+            catch (Exception ex) { Log("OnPickFontFromList failed: " + ex.Message); }
+        }
+
+        // ---------------- 字号 ----------------
+
+        private double CurSize()
+        {
+            try { return mHost == null ? 0 : mHost.GetFontSize(); } catch { return 0; }
+        }
+        private static int SizeCount() { return CN_SIZES.Length + NUM_SIZES.Length; }
+        private static double SizeAt(int i)
+        {
+            return (i < CN_SIZES.Length) ? CN_PTS[i] : NUM_SIZES[i - CN_SIZES.Length];
+        }
+        private static string SizeText(int i)
+        {
+            return (i < CN_SIZES.Length) ? CN_SIZES[i] : NUM_SIZES[i - CN_SIZES.Length].ToString("0.##");
+        }
+
+        // 同理：标签固定「字号」，当前字号由下拉框显示。
+        public string GetSizeLabel(Office.IRibbonControl c) { return "字号"; }
+        public int GetSizeCount(Office.IRibbonControl c) { return SizeCount(); }
+        public string GetSizeItemLabel(Office.IRibbonControl c, int index)
+        {
+            return (index >= 0 && index < SizeCount()) ? SizeText(index) : "";
+        }
+        public int GetSizeSelectedIndex(Office.IRibbonControl c)
+        {
+            try
+            {
+                double cur = CurSize();
+                if (cur <= 0) { return -1; }
+                for (int i = 0; i < SizeCount(); i++)
+                {
+                    if (Math.Abs(SizeAt(i) - cur) < 0.01) { return i; }
+                }
+            }
+            catch { }
+            return -1;
+        }
+        public string GetSizeItemID(Office.IRibbonControl c, int index)
+        {
+            return (index >= 0 && index < SizeCount()) ? SizeText(index) : "";
+        }
+        public void OnPickSizeFromList(Office.IRibbonControl c, string id, int index)
+        {
+            try
+            {
+                if (mHost == null) { return; }
+                string text = id;
+                if (string.IsNullOrEmpty(text)) { text = GetSizeItemID(c, index); }
+                // id 是显示文本（"二号" 或 "12"），要换回磅值
+                for (int i = 0; i < SizeCount(); i++)
+                {
+                    if (SizeText(i) == text)
+                    {
+                        mHost.SetFontSize(SizeAt(i));
+                        Log("OnPickSizeFromList: " + text + " -> " + SizeAt(i) + "pt");
+                        try { if (mRibbon != null) { mRibbon.InvalidateControl("sizeBox"); } } catch { }
+                        mLastSize = -1;
+                        return;
+                    }
+                }
+                double pt;
+                if (double.TryParse(text, out pt))
+                {
+                    mHost.SetFontSize(pt);
+                    Log("OnPickSizeFromList: " + pt + "pt");
+                    try { if (mRibbon != null) { mRibbon.InvalidateControl("sizeBox"); } } catch { }
+                    mLastSize = -1;
+                }
+            }
+            catch (Exception ex) { Log("OnPickSizeFromList failed: " + ex.Message); }
+        }
+
+        // ---------------- 格式刷：标签式按下态 ----------------
+        // ⚠️ 不用 <toggleButton>：**实测 WPS 不触发 toggleButton 的 onAction**
+        //    （改成普通 <button> 后功能立刻正常）。所以按下态改用"改标签"表达 ——
+        //    标签走 getLabel，由 InvalidateControl 驱动，不依赖那个坏掉的 onAction。
+        public string GetFormatPainterLabel(Office.IRibbonControl c)
+        {
+            try
+            {
+                bool on = mHost != null && mHost.Bars != null &&
+                          Convert.ToBoolean(mHost.Bars.GetPressedMso("FormatPainter"));
+                return on ? "▶格式刷" : "格式刷";
+            }
+            catch { return "格式刷"; }
+        }
+
+        // 格式刷：**直接** ExecuteMso，不走 OnMso 里的 GetEnabledMso 预判。
+        //
+        // 为什么单独写一个：实测 GetPressedMso("FormatPainter") 认识这个 id（按下态正常），
+        // 但走 OnMso 时命令根本没执行 —— 高度怀疑是被 GetEnabledMso 那道预判挡掉的。
+        // 本项目早有先例：GetEnabledMso("Redo") 的返回值不跟随真实状态（记在坑 22 附近）。
+        // 所以这里直接转发，成败交给 ExecuteMso 自己，并把结果写进日志。
+        public void OnFormatPainter(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null || mHost.Bars == null) { Log("OnFormatPainter: 无 CommandBars"); return; }
+
+                // 双击判定：两次点击间隔 ≤450ms
+                DateTime now = DateTime.Now;
+                bool isDouble = (now - mPainterClickAt).TotalMilliseconds <= 450;
+                mPainterClickAt = now;
+
+                if (isDouble)
+                {
+                    mPainterSticky = true;
+                    Log("OnFormatPainter: 双击 → 连续模式 ON");
+                }
+                else if (mPainterSticky)
+                {
+                    mPainterSticky = false;
+                    Log("OnFormatPainter: 单击 → 连续模式 OFF");
+                }
+
+                mHost.Bars.ExecuteMso("FormatPainter");
+                Log("OnFormatPainter: ExecuteMso(FormatPainter) 已调用  连续=" + mPainterSticky);
+            }
+            catch (Exception ex) { Log("OnFormatPainter failed: " + ex.Message); }
+            RefreshFmtState();
+        }
+
+        // 连续模式下：每次选区变化后，如果刷子已经自动结束，就重新激活一次。
+        // ⚠️ 必须在刷子**已经关掉**时才重新激活 —— 否则会把正在用的刷子关掉。
+        private void RearmPainterIfSticky()
+        {
+            if (!mPainterSticky || mHost == null || mHost.Bars == null) { return; }
+            try
+            {
+                if (Convert.ToBoolean(mHost.Bars.GetPressedMso("FormatPainter"))) { return; }  // 还开着
+                // 延后一点：选区变化回调里立刻 ExecutMso 容易和宿主抢状态
+                Defer.Run(() =>
+                {
+                    try
+                    {
+                        if (!mPainterSticky) { return; }
+                        if (Convert.ToBoolean(mHost.Bars.GetPressedMso("FormatPainter"))) { return; }
+                        mHost.Bars.ExecuteMso("FormatPainter");
+                        Log("OnFormatPainter: 连续模式 → 已重新激活");
+                    }
+                    catch (Exception ex) { Log("Rearm failed: " + ex.Message); }
+                }, 120);
+            }
+            catch { }
+        }
+
+        // ---------------------------------------------------------------- 单元格对齐方式（Word 画廊）
+        // 2026-10-14：用户先要"下拉按钮"，再要"以图标显示"，所以做成 <gallery>。
+        // 图标是**自己画的**：CommandBars.GetImageMso 在本机对任何 idMso 都报
+        // E_UNEXPECTED（连 Bold 都取不到），拿不到原生图标，于是按原生那套
+        // （方框 + 两条蓝线，线的位置表示对齐方式）现画，见 AlignIcon。
+        private const string AlignGalleryId = "galCellAlign";
+        private static readonly string[] AlignIds = new string[]
+        {
+            "galCellAlignTopLeft", "galCellAlignTopCenter", "galCellAlignTopRight",
+            "galCellAlignMiddleLeft", "galCellAlignMiddleCenter", "galCellAlignMiddleRight",
+            "galCellAlignBottomLeft", "galCellAlignBottomCenter", "galCellAlignBottomRight"
+        };
+        private static readonly string[] AlignTags = new string[]
+        {
+            "TableCellAlignTopLeft", "TableCellAlignTopCenter", "TableCellAlignTopRight",
+            "TableCellAlignMiddleLeft", "TableCellAlignMiddleCenter", "TableCellAlignMiddleRight",
+            "TableCellAlignBottomLeft", "TableCellAlignBottomCenter", "TableCellAlignBottomRight"
+        };
+        private static readonly string[] AlignLabels = new string[]
+        {
+            "靠上左对齐", "靠上居中对齐", "靠上右对齐",
+            "中部左对齐", "水平居中", "中部右对齐",
+            "靠下左对齐", "靠下居中对齐", "靠下右对齐"
+        };
+        private static System.Drawing.Bitmap[] sAlignIcons;
+
+        // AxHost.GetIPictureDispFromPicture 是 protected static，必须派生一个类才能用
+        internal sealed class PictureConverter : System.Windows.Forms.AxHost
+        {
+            private PictureConverter() : base(string.Empty) { }
+            public static stdole.IPictureDisp Convert(System.Drawing.Image image)
+            {
+                return (stdole.IPictureDisp)GetIPictureDispFromPicture(image);
+            }
+        }
+
+        private static int AlignIndexOf(string id)
+        {
+            if (string.IsNullOrEmpty(id)) { return -1; }
+            for (int i = 0; i < AlignIds.Length; i++) { if (AlignIds[i] == id) { return i; } }
+            return -1;
+        }
+
+        // 按 16px 网格画，再按 size 等比放大；方框 + 两条蓝线（上线长、下线短），
+        // 线的纵向位置 = 靠上/中部/靠下，横向位置 = 左/居中/右。
+        private static System.Drawing.Bitmap AlignIcon(int index, int size)
+        {
+            int row = index / 3;
+            int col = index % 3;
+            float s = size / 16f;
+
+            System.Drawing.Bitmap bmp = new System.Drawing.Bitmap(size, size);
+            using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(System.Drawing.Color.Transparent);
+
+                System.Drawing.Pen border = new System.Drawing.Pen(System.Drawing.Color.FromArgb(150, 150, 150), 1f * s);
+                System.Drawing.SolidBrush brush = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(68, 114, 196));
+
+                // 方框留的空白尽量小，把中间让给两条蓝线 —— inset 太大时
+                // 上/中/下三行几乎没位移空间，三排会长得一模一样（2026-10-14 返工的原因）。
+                float cx0 = 1.2f * s, cy0 = 1.2f * s;
+                float cx1 = size - 1.2f * s, cy1 = size - 1.2f * s;
+                g.DrawRectangle(border, cx0, cy0, cx1 - cx0, cy1 - cy0);
+
+                // 方框内的可用区域
+                float pad = 1.7f * s;
+                float innerLeft = cx0 + pad;
+                float innerTop = cy0 + pad;
+                float innerW = (cx1 - cx0) - pad * 2f;
+                float innerH = (cy1 - cy0) - pad * 2f;
+
+                float lw1 = 6.2f * s, lw2 = 3.6f * s;
+                float lh = 1.6f * s, gap = 1.3f * s;
+                float blockH = lh * 2f + gap;
+
+                // 纵向上：第一行贴顶、第三行贴底，中间一行才居中
+                float top;
+                if (row == 0) { top = innerTop; }
+                else if (row == 2) { top = innerTop + innerH - blockH; }
+                else { top = innerTop + (innerH - blockH) / 2f; }
+
+                float left1, left2;
+                if (col == 0) { left1 = innerLeft; left2 = innerLeft; }
+                else if (col == 1)
+                {
+                    left1 = innerLeft + (innerW - lw1) / 2f;
+                    left2 = innerLeft + (innerW - lw2) / 2f;
+                }
+                else
+                {
+                    left1 = innerLeft + innerW - lw1;
+                    left2 = innerLeft + innerW - lw2;
+                }
+
+                g.FillRectangle(brush, left1, top, lw1, lh);
+                g.FillRectangle(brush, left2, top + lh + gap, lw2, lh);
+
+                brush.Dispose(); border.Dispose();
+            }
+            return bmp;
+        }
+
+        public stdole.IPictureDisp GetAlignItemImage(Office.IRibbonControl control, int index)
+        {
+            try
+            {
+                if (index < 0 || index >= AlignIds.Length) { return null; }
+                if (sAlignIcons == null) { sAlignIcons = new System.Drawing.Bitmap[AlignIds.Length]; }
+                if (sAlignIcons[index] == null) { sAlignIcons[index] = AlignIcon(index, 32); }
+                return PictureConverter.Convert(sAlignIcons[index]);
+            }
+            catch (Exception ex) { Log("GetAlignItemImage failed: " + ex.Message); return null; }
+        }
+
+        public int GetAlignItemCount(Office.IRibbonControl control) { return AlignIds.Length; }
+
+        // 单元格对齐画廊（Word 专有）：光标不在表格里时置灰（2026-10-15 应要求）。
+        // ⚠️ 挂 getEnabled 本身不危险，「挂了却没人刷新」才危险 —— 刷新在 RefreshFmtState()，
+        // 它已经被宿主选区事件调着，且只在状态真变了时才 InvalidateControl。
+        public bool GetAlignEnabled(Office.IRibbonControl control)
+        {
+            try
+            {
+                WordHost wh = mHost as WordHost;
+                if (wh == null) { return false; }
+                return wh.InTableCell();
+            }
+            catch { return false; }
+        }
+
+        // 画廊的"当前选中项"：把光标所在单元格的对齐方式映射到 0..8，
+        // 这项会被宿主画上按下/选中效果；返回 -1 表示不高亮任何一项。
+        // 刷新时机见 RefreshFmtState()（选区事件 + 我们自己点完都走那儿）。
+        public int GetAlignSelectedIndex(Office.IRibbonControl control)
+        {
+            try
+            {
+                WordHost wh = mHost as WordHost;
+                if (wh == null) { return -1; }
+                return wh.GetCellAlignIndex();
+            }
+            catch { return -1; }
+        }
+
+        public string GetAlignItemID(Office.IRibbonControl control, int index)
+        {
+            if (index < 0 || index >= AlignIds.Length) { return string.Empty; }
+            return AlignIds[index];
+        }
+
+        public string GetAlignItemLabel(Office.IRibbonControl control, int index)
+        {
+            if (index < 0 || index >= AlignLabels.Length) { return string.Empty; }
+            return AlignLabels[index];
+        }
+
+        // gallery 的 onAction 收 (control, selectedId, selectedIndex)；
+        // 优先按 id 认，认不出再退回下标，两种都给兜住。
+        public void OnAlignPick(Office.IRibbonControl control, string selectedId, int selectedIndex)
+        {
+            try
+            {
+                int i = AlignIndexOf(selectedId);
+                if (i < 0 && selectedIndex >= 0 && selectedIndex < AlignTags.Length) { i = selectedIndex; }
+                if (i < 0) { Log("OnAlignPick: unknown item id=" + selectedId + " idx=" + selectedIndex); return; }
+                if (mHost == null || mHost.Bars == null) { return; }
+                if (Convert.ToBoolean(mHost.Bars.GetEnabledMso(AlignTags[i])))
+                {
+                    mHost.Bars.ExecuteMso(AlignTags[i]);
+                    Log("cell align -> " + AlignTags[i]);
+                }
+                // 和 OnFmtToggle 一样：改完状态得自己刷一次，否则高亮停在旧项
+                RefreshFmtState();
+            }
+            catch (Exception ex) { Log("OnAlignPick failed: " + ex.Message); }
+        }
+
+        // ---------------------------------------------------------------- 撤消 / 恢复可用态
+        private bool GetMsoEnabled(string tag)
+        {
+            try
+            {
+                if (mHost == null || mHost.Bars == null) { return true; }
+                return Convert.ToBoolean(mHost.Bars.GetEnabledMso(tag));
+            }
+            catch (Exception ex) { Log("GetEnabledMso(" + tag + ") failed: " + ex.Message); return true; }
+        }
+
+        // 功能区回调：直接读宿主，不读缓存 —— 缓存只用来决定"要不要 Invalidate"。
+        public bool GetUndoEnabled(Office.IRibbonControl control) { return GetMsoEnabled("Undo"); }
+        public bool GetRedoEnabled(Office.IRibbonControl control) { return GetMsoEnabled("Redo"); }
+
+        private void PollUndoRedo()
+        {
+            try
+            {
+                if (mRibbon == null) { return; }
+                for (int i = 0; i < UndoIds.Length; i++)
+                {
+                    bool st = GetMsoEnabled(UndoTags[i]);
+                    if (!mUndoSeen || st != mUndoState[i])
+                    {
+                        mUndoState[i] = st;
+                        try { mRibbon.InvalidateControl(UndoIds[i]); } catch { }
+                        Log("undo state " + UndoTags[i] + " = " + st);
+                    }
+                }
+                mUndoSeen = true;
+            }
+            catch (Exception ex) { Log("PollUndoRedo failed: " + ex.Message); }
+        }
+
+        private void StartUndoTimer()
+        {
+            try
+            {
+                if (mUndoTimer != null) { return; }
+                mUndoTimer = new System.Windows.Forms.Timer();
+                mUndoTimer.Interval = UndoPollMs;
+                mUndoTimer.Tick += (s, e) => PollUndoRedo();
+                mUndoTimer.Start();
+                Log("undo/redo poll timer started (" + UndoPollMs + "ms)");
+            }
+            catch (Exception ex) { Log("StartUndoTimer failed: " + ex.Message); }
+        }
+
+        private void StopUndoTimer()
+        {
+            try { if (mUndoTimer != null) { mUndoTimer.Stop(); mUndoTimer.Dispose(); } } catch { }
+            mUndoTimer = null;
+        }
+
+        // 宿主事件（选区变化等）统一走这里：格式按下态 + 撤消/恢复可用态一起刷
+        private void RefreshAll()
+        {
+            RefreshFmtState();
+            PollUndoRedo();
+        }
+
+        // ---------------------------------------------------------------- 格式组开关按钮
+        public bool GetFmtPressed(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null || mHost.Bars == null) { return false; }
+                return Convert.ToBoolean(mHost.Bars.GetPressedMso(control.Tag));
+            }
+            catch { return false; }
+        }
+
+        public void OnFmtToggle(Office.IRibbonControl control, bool pressed)
+        {
+            try
+            {
+                if (mHost != null && mHost.Bars != null)
+                {
+                    if (Convert.ToBoolean(mHost.Bars.GetEnabledMso(control.Tag)))
+                    { mHost.Bars.ExecuteMso(control.Tag); }
+                }
+            }
+            catch (Exception ex) { Log("OnFmtToggle failed: " + ex.Message); }
+            RefreshFmtState();
+        }
+
+        // 选区变化时只对"状态真的变了"的按钮做 Invalidate
+        // 有些 tag 只存在于特定宿主（Excel 的合并居中、Word 的表格工具），
+        // 在不存在的宿主上查 GetPressedMso 会报错，直接跳过。
+        private bool FmtAppliesToHost(int i)
+        {
+            switch (FmtIds[i])
+            {
+                case "fmtMerge": return mHost is ExcelHost;
+                case "tblDraw":
+                case "tblEraser": return mHost is WordHost;
+                default: return true;
+            }
+        }
+
+        private void RefreshFmtState()
+        {
+            try
+            {
+                if (mRibbon == null || mHost == null || mHost.Bars == null) { return; }
+                for (int i = 0; i < FmtIds.Length; i++)
+                {
+                    if (!FmtAppliesToHost(i)) { continue; }
+                    bool st = false;
+                    try { st = Convert.ToBoolean(mHost.Bars.GetPressedMso(FmtTags[i])); } catch { }
+                    if (!mFmtSeen || st != mFmtState[i])
+                    {
+                        mFmtState[i] = st;
+                        try { mRibbon.InvalidateControl(FmtIds[i]); } catch { }
+                    }
+                }
+
+                // 分页预览开关（Excel 专有）：状态来自视图而不是 Mso，单独刷
+                if (mHost is ExcelHost)
+                {
+                    bool pb = mHost.GetPageBreakPressed();
+                    if (!mPageBreakSeen || pb != mPageBreakState)
+                    {
+                        mPageBreakState = pb;
+                        try { mRibbon.InvalidateControl("cmdViewPageBreak"); } catch { }
+
+                // 字体 / 字号下拉的标签也要跟着光标走 —— 只在值真的变了才刷新，
+                // 无条件 Invalidate 会让功能区闪烁（见上面对 Undo 的注释）。
+                string fn = CurFont();
+                if (fn != mLastFont)
+                {
+                    mLastFont = fn;
+                    try { mRibbon.InvalidateControl("fontBox"); } catch { }
+                }
+                double fs = CurSize();
+                if (fs != mLastSize)
+                {
+                    mLastSize = fs;
+                    try { mRibbon.InvalidateControl("sizeBox"); } catch { }
+                }
+
+                // 格式刷连续模式：选区一变（刚刷完一次）就补一次激活
+                RearmPainterIfSticky();
+                    }
+                    mPageBreakSeen = true;
+                }
+
+                // 单元格对齐画廊（Word 专有）：高亮项 + 可用态都跟着光标走，
+                // 任一变化才 Invalidate 一次（两个状态合在一个判断里）
+                if (mHost is WordHost)
+                {
+                    WordHost wh = (WordHost)mHost;
+                    int ai = wh.GetCellAlignIndex();
+                    bool en = wh.InTableCell();
+                    if (!mAlignSeen || ai != mAlignState || en != mAlignEnabled)
+                    {
+                        mAlignState = ai;
+                        mAlignEnabled = en;
+                        try { mRibbon.InvalidateControl(AlignGalleryId); } catch { }
+                    }
+                    mAlignSeen = true;
+                }
+
+                mFmtSeen = true;
+            }
+            catch { }
+        }
+
+        // ---------------------------------------------------------------- 表格专有
+        public bool GetPageBreakPressed(Office.IRibbonControl control)
+        {
+            return mHost != null && mHost.GetPageBreakPressed();
+        }
+
+        public void OnTogglePageBreak(Office.IRibbonControl control, bool pressed)
+        {
+            if (mHost != null) { mHost.TogglePageBreak(); }
+            RefreshFmtState();   // 视图变了，立刻把按下态刷过来（否则按钮状态停在旧值）
+        }
+
+        public void OnInsertRC(Office.IRibbonControl control)
+        {
+            if (mHost != null) { mHost.InsertRowsOrColumns(control.Tag); }
+        }
+
+        // 页面设置（Excel 无 idMso，走内置对话框；Word/PPT 直接由 idMso 打开，用不到这里）
+        public void OnPageSetup(Office.IRibbonControl control)
+        {
+            if (mHost != null) { mHost.ShowPageSetup(); }
+        }
+
+        // ---------------------------------------------------------------- 符号栏
+        private List<string> List
+        {
+            get
+            {
+                if (mList == null) { mList = SymbolStore.Load(); }
+                return mList;
+            }
+        }
+
+        private static int SlotIndex(string controlId)
+        {
+            if (string.IsNullOrEmpty(controlId) || controlId.Length <= 7) { return 0; }
+            if (!controlId.StartsWith("symSlot", StringComparison.Ordinal)) { return 0; }
+            int v;
+            return int.TryParse(controlId.Substring(7), out v) ? v : 0;
+        }
+
+        public string GetSymLabel(Office.IRibbonControl control)
+        {
+            int i = SlotIndex(control.Id);
+            if (i < 1 || i > List.Count) { return ""; }
+            string s = List[i - 1];
+            if (mEditMode && i == mPick) { s = "★" + s; }
+            return s;
+        }
+
+        public bool GetSymVisible(Office.IRibbonControl control)
+        {
+            return SlotIndex(control.Id) <= List.Count;
+        }
+
+        public string GetSymAddLabel(Office.IRibbonControl control)
+        {
+            return mEditMode ? "完成" : "增加";
+        }
+
+        public string GetSymEditLabel(Office.IRibbonControl control)
+        {
+            return mEditMode ? "取消" : "修改";
+        }
+
+        public bool GetSymEditPressed(Office.IRibbonControl control)
+        {
+            return mEditMode;
+        }
+
+        public void OnPickSym(Office.IRibbonControl control)
+        {
+            int i = SlotIndex(control.Id);
+            if (i < 1 || i > List.Count) { return; }
+
+            if (!mEditMode)
+            {
+                if (mHost != null) { mHost.InsertSymbol(List[i - 1]); }
+                return;
+            }
+
+            // 修改模式：单击 = 拿起 / 移动；双击 = 删除
+            DateTime now = DateTime.UtcNow;
+            double dt = (now - mClickTime).TotalSeconds;
+            if (mClickIdx == i && dt >= 0 && dt < DblClickSec)
+            {
+                mClickIdx = 0; mPick = -1;
+                DeleteAt(i);
+                return;
+            }
+            mClickIdx = i;
+            mClickTime = now;
+            MoveTo(i);
+        }
+
+        public void OnSymAdd(Office.IRibbonControl control)
+        {
+            if (mEditMode)
+            {
+                if (List.Count < 1) { SymbolStore.Save(new List<string>(SymbolStore.Defaults)); mList = null; }
+                mEditMode = false; mHasBackup = false; mPick = -1; mClickIdx = 0;
+                RefreshBar();
+                return;
+            }
+
+            string s = Microsoft.VisualBasic.Interaction.InputBox(
+                "请输入要增加的符号（可以一次输入多个字符）：", "增加符号", "");
+            s = s == null ? "" : s.Trim();
+            if (s.Length == 0) { return; }
+
+            if (List.Count >= SymbolStore.SlotCount)
+            {
+                MessageBox.Show("符号栏最多 " + SymbolStore.SlotCount + " 个，已经满了，请先删掉一些。",
+                    "自定义工具栏2", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+                return;
+            }
+
+            var res = new List<string>(List);
+            res.Add(s);
+            SaveList(res);
+        }
+
+        public void OnSymEdit(Office.IRibbonControl control, bool pressed)
+        {
+            if (mEditMode)
+            {
+                if (mHasBackup && mBackup != null) { SaveList(new List<string>(mBackup)); }
+                else { RefreshBar(); }
+                mEditMode = false; mHasBackup = false; mPick = -1; mClickIdx = 0;
+                RefreshBar();
+                return;
+            }
+
+            mEditMode = true;
+            mBackup = new List<string>(List);
+            mHasBackup = true;
+            mPick = -1; mClickIdx = 0;
+            RefreshBar();
+        }
+
+        private void DeleteAt(int i)
+        {
+            var arr = List;
+            int n = arr.Count;
+            if (i < 1 || i > n) { return; }
+            if (n <= 1) { SaveList(new List<string>(SymbolStore.Defaults)); return; }
+
+            var res = new List<string>(n - 1);
+            for (int k = 1; k <= n; k++) { if (k != i) { res.Add(arr[k - 1]); } }
+            SaveList(res);
+        }
+
+        // 把第 i 个"拿起/放下"：与 VBA 版同一算法
+        private void MoveTo(int i)
+        {
+            var arr = List;
+            int n = arr.Count;
+            if (i < 1 || i > n) { return; }
+
+            if (mPick < 1) { mPick = i; RefreshBar(); return; }
+            if (mPick == i) { mPick = -1; RefreshBar(); return; }
+
+            int src = mPick - 1;   // 0 起
+            int tgt = i - 1;       // 0 起
+
+            var tmp = new List<string>(n);
+            for (int k = 0; k < n; k++) { if (k != src) { tmp.Add(arr[k]); } }
+
+            int ins = (src < tgt) ? (tgt - 1) : tgt;
+
+            var res = new List<string>(n);
+            for (int a = 0; a < n; a++)
+            {
+                if (a < ins) { res.Add(tmp[a]); }
+                else if (a == ins) { res.Add(arr[src]); }
+                else { res.Add(tmp[a - 1]); }
+            }
+
+            mPick = -1;
+            SaveList(res);
+        }
+
+        private void SaveList(List<string> arr)
+        {
+            SymbolStore.Save(arr);
+            mList = new List<string>(arr);
+            mHasBackup = false;
+            RefreshBar();
+        }
+
+        private void RefreshBar()
+        {
+            if (mRibbon == null) { return; }
+            for (int i = 1; i <= SymbolStore.SlotCount; i++)
+            {
+                try { mRibbon.InvalidateControl("symSlot" + i.ToString("00")); } catch { }
+            }
+            try { mRibbon.InvalidateControl("symAdd"); } catch { }
+            try { mRibbon.InvalidateControl("symEdit"); } catch { }
+        }
+
+        // ---------------------------------------------------------------- 诊断日志（排障用）
+        internal static void Log(string msg)
+        {
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClassicToolbar");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "com-addin.log"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg + Environment.NewLine);
+            }
+            catch { }
+        }
+    }
+}
