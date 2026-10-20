@@ -40,6 +40,26 @@ foreach ($sub in @('ribbon', 'ribbon-office')) {
 $depDll = Join-Path $appDir 'ClassicToolbar.dll'
 L ('已复制到：' + $appDir)
 
+# Office 主互操作程序集（PIA）。
+# 只有 WPS、没装 Microsoft Office 的机器上，GAC 里没有这些程序集 ——
+# 缺了会导致 COM 类创建失败，WPS 会报「加载项存在问题，启用失败」。
+$depDir = Join-Path $src '依赖'
+if (Test-Path $depDir) {
+    $depFiles = Get-ChildItem $depDir -Filter *.dll
+    Copy-Item (Join-Path $depDir '*.dll') $appDir -Force
+    L ('已复制依赖程序集：' + $depFiles.Count + ' 个')
+} else {
+    L '警告：包内没有「依赖」目录 —— 只有 WPS 的机器上可能加载失败'
+}
+
+# 解除"来自网络/压缩包"的锁定标记。
+# 未解除时 .NET 可能拒绝加载程序集，表现为同样的"启用失败"。
+$unblocked = 0
+foreach ($f in (Get-ChildItem $appDir -Filter *.dll -ErrorAction SilentlyContinue)) {
+    try { Unblock-File -Path $f.FullName -ErrorAction Stop; $unblocked++ } catch { }
+}
+L ('已解除文件锁定标记：' + $unblocked + ' 个')
+
 # 复制校验：宿主在运行时 Copy-Item 会**静默失败**，留下旧的 DLL ——
 # 用户会以为装了新版、其实跑的是旧版（本项目踩过）。
 $srcLen = (Get-Item (Join-Path $src 'ClassicToolbar.dll')).Length

@@ -67,6 +67,19 @@
 
 ---
 
+## 依赖
+
+- **.NET Framework 4.x** —— Windows 10 及以上系统自带
+- **Microsoft Office 主互操作程序集（PIA）** —— 安装包内已附带（`经典工具栏\依赖\`），
+  无需单独安装 Office
+
+> 第二个依赖容易被忽略：加载项编译时引用了 `office.dll`、`Microsoft.Office.Interop.*`
+> 等 PIA。装了 Microsoft Office 的机器 GAC 里本来就有；但**只装 WPS、没有 MS Office**
+> 的机器上没有 —— 缺少时 COM 类创建失败，WPS 会提示
+> 「**加载项存在问题，启用失败**」。所以包里带了一份，安装时一并复制。
+
+---
+
 ## 从源码构建
 
 需要 .NET Framework 4.x 的 `csc.exe`（Windows 自带，无需安装 SDK）。

@@ -1,0 +1,24 @@
+第三方组件说明
+================
+
+本安装包内含 Microsoft Office 主互操作程序集（Primary Interop Assemblies, PIA）：
+
+  office.dll                              (Microsoft.Office.Core)
+  Microsoft.Office.Interop.Excel.dll
+  Microsoft.Office.Interop.Word.dll
+  Microsoft.Office.Interop.PowerPoint.dll
+  Microsoft.Vbe.Interop.dll
+  Extensibility.dll
+  stdole.dll
+
+这些文件的版权归 Microsoft Corporation 所有，按 Office 的可再分发条款
+随本应用一同分发。
+
+为什么需要它们：
+  本加载项是 .NET 编写的 COM 加载项，编译时引用了上面这些互操作程序集。
+  在**装了 Microsoft Office** 的机器上，它们已经在全局程序集缓存（GAC）里；
+  但在**只装了 WPS、没有 MS Office** 的机器上并不存在 ——
+  缺少它们会导致 COM 类创建失败，WPS 会提示「加载项存在问题，启用失败」。
+  因此随包提供一份，安装时复制到 %APPDATA%\ClassicToolbar\ 供加载项使用。
+
+本项目自身的代码采用 Mozilla Public License 2.0，见 LICENSE。
