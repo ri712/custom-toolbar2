@@ -71,7 +71,6 @@
                这个名字是枚举原生「开始」选项卡、读控件的 AutomationId 反查出来的
                （见 com\_ribbonid2.log；Word 侧同一手法验证过 aid 就是 idMso）。
                名字里的 Licensed 指它随 365 订阅授权可用；永久版 2016 可能没有这个命令。 -->
-          <control idMso="TextHighlightColorPickerLicensed"/>
         </group>
 
         <group id="grpSym" label="符号栏">
