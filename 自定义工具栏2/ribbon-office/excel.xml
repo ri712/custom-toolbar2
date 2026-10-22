@@ -40,7 +40,8 @@
             <button id="cmdColsInsert"  label="在左侧插入列(&amp;L)" onAction="OnInsertRC" tag="ColLeft"/>
             <button id="cmdInsColRight" label="在右侧插入列(&amp;R)" onAction="OnInsertRC" tag="ColRight"/>
           </menu>
-                </group>
+          <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
+        </group>
 
 
         <group id="grpFmt" label="格式">

@@ -28,6 +28,12 @@ namespace ClassicToolbar
         public virtual double GetFontSize() { return 0; }
         public virtual void SetFontSize(double pt) { }
 
+        // 大写金额：读选区里的数字 / 把大写追加到选区后面。
+        // 位置约定（用户定的）：Word/PPT 紧跟选区后面；Excel 写到右边一格，
+        // 避免把原本的数值变成文本。
+        public virtual bool TryGetSelectedAmount(out decimal value) { value = 0m; return false; }
+        public virtual void AppendCapitalAmount(string text) { }
+
         // 宿主程序路径 —— 用来区分 WPS 与 MS Office（两者 Application.Name 都叫 "Microsoft Excel"）
         public virtual string AppPath
         {
@@ -87,6 +93,39 @@ namespace ClassicToolbar
         {
             try { var sel = Sel(); return sel == null ? 0 : Convert.ToDouble(sel.Font.Size); }
             catch { return 0; }
+        }
+
+        public override bool TryGetSelectedAmount(out decimal value)
+        {
+            value = 0m;
+            try
+            {
+                var sel = Sel();
+                if (sel == null) { return false; }
+                object v = sel.Value2;                 // 取数值本体，比 .Text 可靠
+                if (v == null) { return false; }
+                return Rmb.TryParse(Convert.ToString(v), out value);
+            }
+            catch { return false; }
+        }
+
+        public override void AppendCapitalAmount(string text)
+        {
+            // 写到右邻一格；沿用"模拟输入"而不是 Range.Value2 ——
+            // 程序写入不可撤销、还会清空撤销栈（见 InsertSymbol 的注释）。
+            Defer.Run(() =>
+            {
+                try
+                {
+                    var sel = Sel();
+                    if (sel == null) { Fail("请先选中一个单元格。"); return; }
+                    var right = sel.Offset[0, 1];
+                    right.Select();
+                    Typing.TypeUnicode(text);
+                    Connect.Log("AppendCapitalAmount(excel) ok: " + text);
+                }
+                catch (Exception ex) { Connect.Log("AppendCapitalAmount(excel) failed: " + ex.Message); }
+            }, 220);
         }
         public override void SetFontSize(double pt)
         {
@@ -360,6 +399,29 @@ namespace ClassicToolbar
             catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
         }
 
+        public override bool TryGetSelectedAmount(out decimal value)
+        {
+            value = 0m;
+            try { return Rmb.TryParse(app.Selection.Text, out value); }
+            catch { return false; }
+        }
+
+        public override void AppendCapitalAmount(string text)
+        {
+            Defer.Run(() =>
+            {
+                try
+                {
+                    var sel = app.Selection;
+                    // 先折叠到选区末尾，再输入 —— 否则 TypeText 会把选中的数字替换掉
+                    sel.Collapse(Word.WdCollapseDirection.wdCollapseEnd);
+                    sel.TypeText(" " + text);
+                    Connect.Log("AppendCapitalAmount(word) ok: " + text);
+                }
+                catch (Exception ex) { Connect.Log("AppendCapitalAmount(word) failed: " + ex.Message); }
+            }, 220);
+        }
+
         public override void InsertSymbol(string s)
         {
             try { app.Selection.TypeText(s); Connect.Log("InsertSymbol(word) ok: " + s); return; }
@@ -458,6 +520,32 @@ namespace ClassicToolbar
                 tr.Font.Size = (float)pt;
             }
             catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
+        }
+
+        public override bool TryGetSelectedAmount(out decimal value)
+        {
+            value = 0m;
+            try
+            {
+                var tr = SelTextRange();
+                return tr != null && Rmb.TryParse(tr.Text, out value);
+            }
+            catch { return false; }
+        }
+
+        public override void AppendCapitalAmount(string text)
+        {
+            Defer.Run(() =>
+            {
+                try
+                {
+                    var tr = SelTextRange();
+                    if (tr == null) { Fail("请先选中文本框里的文字。"); return; }
+                    tr.InsertAfter(" " + text);
+                    Connect.Log("AppendCapitalAmount(ppt) ok: " + text);
+                }
+                catch (Exception ex) { Connect.Log("AppendCapitalAmount(ppt) failed: " + ex.Message); }
+            }, 220);
         }
 
         // 符号插到光标处。

@@ -71,7 +71,8 @@
                    getItemImage="GetAlignItemImage"
                    getSelectedItemIndex="GetAlignSelectedIndex"
                    onAction="OnAlignPick"/>
-                </group>
+          <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
+        </group>
 
 
         <group id="grpFmt" label="格式">

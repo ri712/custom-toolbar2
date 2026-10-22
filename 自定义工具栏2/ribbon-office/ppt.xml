@@ -30,7 +30,8 @@
           <button id="cmdUndo" label="撤消" getEnabled="GetUndoEnabled" onAction="OnMso" tag="Undo"/>
           <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" onAction="OnMso" tag="Redo"/>
           <button id="cmdSelectAll" label="全选" onAction="OnMso" tag="SelectAll"/>
-                </group>
+          <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
+        </group>
 
 
         <group id="grpFmt" label="格式">

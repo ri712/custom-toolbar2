@@ -249,6 +249,60 @@ namespace ClassicToolbar
 
         // 撤消 / 恢复：自定义按钮 → ExecuteMso 转发（转发前再查一次可用态，防御性）。
         // 可用态由 GetUndoEnabled / GetRedoEnabled + 400ms 轮询提供，见 UndoIds 处注释。
+        // 大写金额：把选中的数字转成人民币大写，追加到数字后面。
+        // 位置约定：Word/PPT 紧跟选区；Excel 写到右边一格（不破坏原数值）。
+        public void OnCapitalAmount(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null) { Log("OnCapitalAmount: 无宿主"); return; }
+                decimal v;
+                if (!mHost.TryGetSelectedAmount(out v))
+                {
+                    Log("OnCapitalAmount: 选区里没读到数字");
+                    System.Windows.Forms.MessageBox.Show(
+                        "请先选中一个数字（或包含数字的文字 / 单元格），再点「大写金额」。",
+                        "大写金额", System.Windows.Forms.MessageBoxButtons.OK,
+                        System.Windows.Forms.MessageBoxIcon.Information);
+                    return;
+                }
+                string cn = Rmb.Upper(v);
+                mHost.AppendCapitalAmount(cn);
+                Log("OnCapitalAmount: " + v.ToString(System.Globalization.CultureInfo.InvariantCulture) + " -> " + cn);
+            }
+            catch (Exception ex) { Log("OnCapitalAmount failed: " + ex.Message); }
+        }
+
+        // 字体颜色：专用处理器。
+        //
+        // 为什么不用 OnMso：它有一道 `if (GetEnabledMso(tag)) ExecuteMso(tag)` 的预判，
+        // 而 GetEnabledMso 在本项目里**有不可靠的记录**（Redo 就不跟随真实状态）。
+        // WPS 演示里点「字体颜色」没反应，就是卡在这一步或命令名不对 —— 无法区分。
+        //
+        // 这里把几个候选命令的可用性**全部写进日志**，再执行可用的那个；
+        // 一个都不可用时也照常尝试第一个，不让预判单独决定成败。
+        public void OnFontColor(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null || mHost.Bars == null) { Log("OnFontColor: 无 CommandBars"); return; }
+                string[] ids = { "FontColorPicker", "FontColor" };
+                string pick = null;
+                foreach (var id in ids)
+                {
+                    bool en = false;
+                    try { en = Convert.ToBoolean(mHost.Bars.GetEnabledMso(id)); }
+                    catch (Exception e) { Log("OnFontColor: " + id + " GetEnabledMso 异常: " + e.Message); }
+                    Log("OnFontColor: " + id + " enabled=" + en);
+                    if (en && pick == null) { pick = id; }
+                }
+                if (pick == null) { pick = ids[0]; Log("OnFontColor: 都不可用，仍尝试 " + pick); }
+                mHost.Bars.ExecuteMso(pick);
+                Log("OnFontColor: 已执行 " + pick);
+            }
+            catch (Exception ex) { Log("OnFontColor failed: " + ex.Message); }
+        }
+
         // ---------------- 「打开时自动切换选项卡」开关 ----------------
         // 设置存成一个小文件（不用注册表，跟着加载项目录走）：
         //   %APPDATA%\ClassicToolbar\auto-show-tab.txt   内容 "1"/"0"

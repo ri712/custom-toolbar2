@@ -31,7 +31,8 @@
           <button id="cmdUndo" label="撤消" getEnabled="GetUndoEnabled" onAction="OnMso" tag="Undo"/>
           <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" onAction="OnMso" tag="Redo"/>
           <button id="cmdSelectAll" label="全选" onAction="OnMso" tag="SelectAll"/>
-                </group>
+          <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
+        </group>
 
 
         <group id="grpFmt" label="格式">
@@ -63,7 +64,7 @@
         <group id="grpColor" label="颜色">
           <!-- 取色器只能用 <control> 引用：<control> 会忽略 showImage（强制自带色块图标），
                而 <button idMso="..."> 会被宿主拒绝、整组消失。 -->
-          <control idMso="FontColorPicker"/>
+          <button id="cmdFontColor" label="字体颜色" onAction="OnFontColor" tag="FontColorPicker"/>
           <!-- 文本突出显示颜色（2026-10-14 应要求加入，与 word.xml 的颜色组对齐）。
                ⚠️ 注意 idMso 名字：**演示版是 TextHighlightColorPickerLicensed**，
                比 Word 的 TextHighlightColorPicker 多一个 Licensed 后缀 ——
@@ -71,7 +72,6 @@
                这个名字是枚举原生「开始」选项卡、读控件的 AutomationId 反查出来的
                （见 com\_ribbonid2.log；Word 侧同一手法验证过 aid 就是 idMso）。
                名字里的 Licensed 指它随 365 订阅授权可用；永久版 2016 可能没有这个命令。 -->
-          <control idMso="TextHighlightColorPickerLicensed"/>
         </group>
 
         <group id="grpSym" label="符号栏">
