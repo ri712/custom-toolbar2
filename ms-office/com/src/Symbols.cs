@@ -98,6 +98,12 @@ namespace ClassicToolbar
             {
                 s += "整";
             }
+            else if (jiao > 0 && fen == 0)
+            {
+                // 银行票据 / 报销凭证的通行写法：分位为零时写「X角整」，
+                // 例如 1234.50 → 人民币壹仟贰佰叁拾肆元伍角整 —— 更不容易被退回。
+                s += DIG[jiao] + "角整";
+            }
             else
             {
                 if (jiao > 0) { s += DIG[jiao] + "角"; }

@@ -87,13 +87,24 @@ $srcLen = (Get-Item $dll).Length
 $depLen = 0
 if (Test-Path $depDll) { $depLen = (Get-Item $depDll).Length }
 L ('deployed = ' + $depDll + '  size=' + $depLen + ' (built ' + $srcLen + ')')
-if ($depLen -ne $srcLen) {
-    # A running Office has the DLL mapped -> Copy-Item fails silently and the OLD
-    # assembly stays in place (which then looks like "my change did nothing").
-    L 'ABORT: deployed file is stale (Office probably still running - close Word/Excel/PowerPoint and rebuild)'
+
+# A running host (WPS *or* Office) has the DLL mapped -> Copy-Item fails silently and
+# the OLD assembly stays in place, which then looks like "my change did nothing".
+#
+# NOTE: comparing only the size is NOT enough -- a one-branch change usually keeps the
+# byte count identical (this project got fooled by exactly that), so compare the hash.
+$srcHash = (Get-FileHash $dll -Algorithm SHA256).Hash
+$depHash = ''
+if (Test-Path $depDll) { $depHash = (Get-FileHash $depDll -Algorithm SHA256).Hash }
+if ($srcHash -ne $depHash) {
+    L 'ABORT: deployed file differs from the build (hash mismatch)'
+    L '       -> close ALL hosts first: WPS (wps/et/wpp) and Word/Excel/PowerPoint'
+    L ('       built    = ' + $srcHash)
+    L ('       deployed = ' + $depHash)
     L '=== done ==='
     return
 }
+L 'deploy verified by hash'
 
 # ---------------------------------------------------------------- ribbon XML -> 澶栭儴鏂囦欢
 $ribbonDir = Join-Path $appDir 'ribbon'
