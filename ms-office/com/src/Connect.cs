@@ -942,13 +942,20 @@ namespace ClassicToolbar
                 if (fn != mLastFont)
                 {
                     mLastFont = fn;
+                    Log("font -> [" + fn + "]");
                     try { mRibbon.InvalidateControl("fontBox"); } catch { }
+                    // WPS 文字的 dropDown 收到 InvalidateControl 后**不重新查询选中项**
+                    // （Office 会）。补一次整体 Invalidate 强制重建 —— 只在值真变了时才做，
+                    // 所以不会闪烁。
+                    try { mRibbon.Invalidate(); } catch { }
                 }
                 double fs = CurSize();
                 if (fs != mLastSize)
                 {
                     mLastSize = fs;
+                    Log("size -> [" + fs + "]");
                     try { mRibbon.InvalidateControl("sizeBox"); } catch { }
+                    try { mRibbon.Invalidate(); } catch { }
                 }
 
                 // 格式刷连续模式：选区一变（刚刷完一次）就补一次激活
