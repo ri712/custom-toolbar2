@@ -69,7 +69,11 @@ namespace ClassicToolbar
                "FormatPainter",
                "TableDrawTable", "TableEraser"
            };
-        private readonly bool[] mFmtState = new bool[12];
+        // ⚠️ 原来写死 new bool[12]，而 FmtIds 有 13 项（加「橡皮擦」时没同步扩容）——
+        //    循环到第 13 项就越界抛异常，被外层 catch 静默吞掉，
+        //    导致 RefreshFmtState 后面所有刷新（字体/字号/对齐）全部失效。
+        //    改成按 FmtIds.Length 自动定长，以后加按钮不会再踩。
+        private readonly bool[] mFmtState = new bool[FmtIds.Length];
         // 分页预览（Excel）：回调是 GetPageBreakPressed，不进上面的 tag 循环，单独缓存
         private bool mPageBreakState;
         private bool mPageBreakSeen;
