@@ -851,7 +851,11 @@ namespace ClassicToolbar
                 if (mUndoTimer != null) { return; }
                 mUndoTimer = new System.Windows.Forms.Timer();
                 mUndoTimer.Interval = UndoPollMs;
-                mUndoTimer.Tick += (s, e) => PollUndoRedo();
+                // 原来只轮询撤消/恢复。但实测 WPS 文字的 WindowSelectionChange 挂不上
+                // （HookEvents 里 try/catch 静默失败），光标移动后字体/字号/加粗状态
+                // 全都不刷新。改成轮询时走一遍完整刷新 —— 撤消状态本来也只能轮询，
+                // 顺带把其它状态一起带上，代价只是每 400ms 多几次 COM 调用。
+                mUndoTimer.Tick += (s, e) => RefreshAll();
                 mUndoTimer.Start();
                 Log("undo/redo poll timer started (" + UndoPollMs + "ms)");
             }

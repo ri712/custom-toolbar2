@@ -433,8 +433,13 @@ namespace ClassicToolbar
 
         public override void HookEvents(Action cb)
         {
-            try { app.WindowSelectionChange += (sel) => cb(); } catch { }
-            try { app.WindowActivate += (doc, wn) => cb(); } catch { }
+            // ⚠️ 不能静默 catch：WPS 文字上这两个事件可能都挂不上，
+            // 表现就是"光标动了但功能区状态不刷新"，而日志里一条线索都没有。
+            try { app.WindowSelectionChange += (sel) => cb(); }
+            catch (Exception ex) { Connect.Log("HookEvents(Word): WindowSelectionChange 挂载失败: " + ex.Message); }
+            try { app.WindowActivate += (doc, wn) => cb(); }
+            catch (Exception ex) { Connect.Log("HookEvents(Word): WindowActivate 挂载失败: " + ex.Message); }
+            Connect.Log("HookEvents(Word): 已尝试挂载选区事件");
         }
 
         // 光标是否在表格单元格里（决定「单元格对齐方式」按钮可用 / 置灰）。
