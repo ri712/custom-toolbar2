@@ -939,18 +939,20 @@ namespace ClassicToolbar
                     {
                         mPageBreakState = pb;
                         try { mRibbon.InvalidateControl("cmdViewPageBreak"); } catch { }
+                    }
+                    mPageBreakSeen = true;
+                }
 
-                // 字体 / 字号下拉的标签也要跟着光标走 —— 只在值真的变了才刷新，
-                // 无条件 Invalidate 会让功能区闪烁（见上面对 Undo 的注释）。
+                // ---- 字体 / 字号下拉（**所有宿主**）----
+                // ⚠️ 这段原本被误包在 `if (mHost is ExcelHost)` 里面，导致 Word / WPS 文字
+                //    里字体字号从不刷新（Excel 正常，所以一直没被发现）。
+                //    只在值真的变了才刷新，无条件 Invalidate 会让功能区闪烁。
                 string fn = CurFont();
                 if (fn != mLastFont)
                 {
                     mLastFont = fn;
                     Log("font -> [" + fn + "]");
                     try { mRibbon.InvalidateControl("fontBox"); } catch { }
-                    // WPS 文字的 dropDown 收到 InvalidateControl 后**不重新查询选中项**
-                    // （Office 会）。补一次整体 Invalidate 强制重建 —— 只在值真变了时才做，
-                    // 所以不会闪烁。
                     try { mRibbon.Invalidate(); } catch { }
                 }
                 double fs = CurSize();
@@ -962,11 +964,8 @@ namespace ClassicToolbar
                     try { mRibbon.Invalidate(); } catch { }
                 }
 
-                // 格式刷连续模式：选区一变（刚刷完一次）就补一次激活
+                // 格式刷连续模式：选区一变（刚刷完一次）就补一次激活。全宿主适用。
                 RearmPainterIfSticky();
-                    }
-                    mPageBreakSeen = true;
-                }
 
                 // 单元格对齐画廊（Word 专有）：高亮项 + 可用态都跟着光标走，
                 // 任一变化才 Invalidate 一次（两个状态合在一个判断里）
