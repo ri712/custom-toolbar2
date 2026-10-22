@@ -74,6 +74,7 @@ namespace ClassicToolbar
         private bool mPageBreakState;
         private bool mPageBreakSeen;
         private bool mFmtSeen;
+        private bool mFmtEntryLogged;
         // 格式刷"连续模式"（模拟原生双击保持）
         private DateTime mPainterClickAt = DateTime.MinValue;
         private bool mPainterSticky;
@@ -916,9 +917,16 @@ namespace ClassicToolbar
 
         private void RefreshFmtState()
         {
+            // ⚠️ 这个方法原来整个包在一个 try/catch 里 —— 前面任何一处抛异常都会被静默吞掉，
+            //    后面的字体/字号、对齐画廊全都执行不到（排查"没反应"时吃过这个亏）。
+            //    现在拆成三段独立 try，并且**把异常写进日志**。
+            if (!mFmtEntryLogged) { mFmtEntryLogged = true; Log("RefreshFmtState: 首次进入"); }
+
             try
             {
                 if (mRibbon == null || mHost == null || mHost.Bars == null) { return; }
+
+                // ---- 1) 格式开关的按下态 ----
                 for (int i = 0; i < FmtIds.Length; i++)
                 {
                     if (!FmtAppliesToHost(i)) { continue; }
@@ -930,8 +938,9 @@ namespace ClassicToolbar
                         try { mRibbon.InvalidateControl(FmtIds[i]); } catch { }
                     }
                 }
+                mFmtSeen = true;
 
-                // 分页预览开关（Excel 专有）：状态来自视图而不是 Mso，单独刷
+                // 分页预览开关（Excel 专有）
                 if (mHost is ExcelHost)
                 {
                     bool pb = mHost.GetPageBreakPressed();
@@ -942,33 +951,38 @@ namespace ClassicToolbar
                     }
                     mPageBreakSeen = true;
                 }
+            }
+            catch (Exception ex) { Log("RefreshFmtState/格式开关: " + ex.Message); }
 
-                // ---- 字体 / 字号下拉（**所有宿主**）----
-                // ⚠️ 这段原本被误包在 `if (mHost is ExcelHost)` 里面，导致 Word / WPS 文字
-                //    里字体字号从不刷新（Excel 正常，所以一直没被发现）。
-                //    只在值真的变了才刷新，无条件 Invalidate 会让功能区闪烁。
-                string fn = CurFont();
-                if (fn != mLastFont)
+            // ---- 2) 字体 / 字号下拉（全宿主，独立 try，不受上面影响）----
+            try
+            {
+                if (mRibbon != null)
                 {
-                    mLastFont = fn;
-                    Log("font -> [" + fn + "]");
-                    try { mRibbon.InvalidateControl("fontBox"); } catch { }
-                    try { mRibbon.Invalidate(); } catch { }
+                    string fn = CurFont();
+                    if (fn != mLastFont)
+                    {
+                        mLastFont = fn;
+                        Log("font -> [" + fn + "]");
+                        try { mRibbon.InvalidateControl("fontBox"); } catch { }
+                        try { mRibbon.Invalidate(); } catch { }
+                    }
+                    double fs = CurSize();
+                    if (fs != mLastSize)
+                    {
+                        mLastSize = fs;
+                        Log("size -> [" + fs + "]");
+                        try { mRibbon.InvalidateControl("sizeBox"); } catch { }
+                        try { mRibbon.Invalidate(); } catch { }
+                    }
                 }
-                double fs = CurSize();
-                if (fs != mLastSize)
-                {
-                    mLastSize = fs;
-                    Log("size -> [" + fs + "]");
-                    try { mRibbon.InvalidateControl("sizeBox"); } catch { }
-                    try { mRibbon.Invalidate(); } catch { }
-                }
-
-                // 格式刷连续模式：选区一变（刚刷完一次）就补一次激活。全宿主适用。
                 RearmPainterIfSticky();
+            }
+            catch (Exception ex) { Log("RefreshFmtState/字体字号: " + ex.Message); }
 
-                // 单元格对齐画廊（Word 专有）：高亮项 + 可用态都跟着光标走，
-                // 任一变化才 Invalidate 一次（两个状态合在一个判断里）
+            // ---- 3) 单元格对齐画廊（Word 专有）----
+            try
+            {
                 if (mHost is WordHost)
                 {
                     WordHost wh = (WordHost)mHost;
@@ -982,10 +996,8 @@ namespace ClassicToolbar
                     }
                     mAlignSeen = true;
                 }
-
-                mFmtSeen = true;
             }
-            catch { }
+            catch (Exception ex) { Log("RefreshFmtState/对齐: " + ex.Message); }
         }
 
         // ---------------------------------------------------------------- 表格专有
