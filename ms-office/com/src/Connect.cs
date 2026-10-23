@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 19:38 legacy75+vermark";
+        internal const string BuildTag = "2026-10-23 19:42 iterate-bars";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -799,27 +799,54 @@ namespace CustomToolbar2
         // "Equation Bar Popup Menu / id=75 / caption=字体(&F)..."）。
         private const int LegacyIdFontDialog = 75;
 
-        private bool TryLegacyCommand(int id)
+        // 不用 CommandBars.FindControl —— 它在 WPS 里抛 TargetInvocationException
+        // （托管签名不确定，InvokeMember 也救不了）。直接遍历 CommandBars 自己找：
+        // dump 日志证明「Shapes / id=75 / caption=字体(&F)...」能遍历到。
+        // id > 0 按 Id 匹配；id <= 0 按 caption 前缀匹配（段落对话框的 id 是 -1）。
+        private bool TryLegacyCommand(int id, string captionPrefix)
         {
             try
             {
-                if (mHost == null || mHost.Bars == null) { return false; }
-                // ⚠️ 用后期绑定：office.dll 里 FindControl 的托管重载参数个数不确定，
-                //    直接调用编译不过（CS1501）。InvokeMember 走 IDispatch，最稳。
-                object ctl = mHost.Bars.GetType().InvokeMember(
-                    "FindControl",
-                    System.Reflection.BindingFlags.InvokeMethod | System.Reflection.BindingFlags.Public,
-                    null, mHost.Bars,
-                    new object[] { System.Reflection.Missing.Value, id,
-                                   System.Reflection.Missing.Value, System.Reflection.Missing.Value, true });
-                if (ctl == null) { Log("FindControl(Id=" + id + ") 没找到"); return false; }
-                ctl.GetType().InvokeMember("Execute",
-                    System.Reflection.BindingFlags.InvokeMethod | System.Reflection.BindingFlags.Public,
-                    null, ctl, null);
-                Log("已执行 legacy 命令 id=" + id);
-                return true;
+                if (mHost == null || mHost.Bars == null) { Log("legacy: 无 CommandBars"); return false; }
+                var bars = mHost.Bars;
+                for (int i = 1; i <= bars.Count; i++)
+                {
+                    Office.CommandBar bar = null;
+                    try { bar = bars[i]; } catch { continue; }
+                    int n = 0;
+                    try { n = bar.Controls.Count; } catch { continue; }
+                    for (int j = 1; j <= n; j++)
+                    {
+                        Office.CommandBarControl ctl = null;
+                        try { ctl = bar.Controls[j]; } catch { continue; }
+                        bool match = false;
+                        try
+                        {
+                            if (id > 0) { match = (ctl.Id == id); }
+                            else
+                            {
+                                string cap = ctl.Caption;
+                                match = !string.IsNullOrEmpty(cap) && cap.StartsWith(captionPrefix);
+                            }
+                        }
+                        catch { continue; }
+                        if (!match) { continue; }
+                        try
+                        {
+                            if (ctl.Enabled)
+                            {
+                                ctl.Execute();
+                                Log("已执行 legacy 命令: " + bar.Name + " / " + ctl.Caption);
+                                return true;
+                            }
+                        }
+                        catch (Exception ex) { Log("legacy execute 失败: " + ex.Message); }
+                    }
+                }
+                Log("legacy 命令没找到: id=" + id + " caption=" + captionPrefix);
             }
-            catch (Exception ex) { Log("TryLegacyCommand(" + id + ") 失败: " + ex.Message); return false; }
+            catch (Exception ex) { Log("TryLegacyCommand failed: " + ex.Message); }
+            return false;
         }
 
         private bool TryHostDialog(string[] ids, string what)
@@ -886,7 +913,7 @@ namespace CustomToolbar2
             {
                 if (mHost == null) { return; }
                 // 1) 先试 legacy 命令 id（WPS 演示的字体对话框走这条路能找到）
-                if (TryLegacyCommand(LegacyIdFontDialog)) { return; }
+                if (TryLegacyCommand(LegacyIdFontDialog, "字体")) { return; }
                 // 2) 再试 mso 命令名
                 if (TryHostDialog(FontDlgIds, "字体对话框")) { return; }
                 // 2) 退路：自绘简版
@@ -985,6 +1012,7 @@ namespace CustomToolbar2
             {
                 PptHost ppt = mHost as PptHost;
                 if (ppt == null) { return; }
+                if (TryLegacyCommand(-1, "段落")) { return; }
                 string[] paraIds = { "ParagraphDialog", "FormatParagraph", "Paragraph", "ParagraphProps", "ParagraphDialogEx" };
                 if (TryHostDialog(paraIds, "段落对话框")) { return; }
                 using (System.Windows.Forms.Form f = new System.Windows.Forms.Form())
