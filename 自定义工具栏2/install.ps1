@@ -44,10 +44,23 @@ L ('已复制到：' + $appDir)
 # 只有 WPS、没装 Microsoft Office 的机器上，GAC 里没有这些程序集 ——
 # 缺了会导致 COM 类创建失败，WPS 会报「加载项存在问题，启用失败」。
 $depDir = Join-Path $src '依赖'
-if (Test-Path $depDir) {
+# ⚠️ 只有**没装 Office** 的机器才需要这份 PIA。
+#    装了 Office 的机器 GAC 里有官方对应版本（如 2016 是 16.0），
+#    而我们带的是 15.0 —— CLR 优先加载程序目录，15.0 会盖过 16.0，
+#    和 Office 2016 的类型库对不上，表现为「加载 COM 加载项时出现运行错误」。
+$officeInstalled = (Test-Path 'HKLM://SOFTWARE//Classes//Word.Application') -or
+                   (Test-Path 'HKLM://SOFTWARE//Classes//Excel.Application') -or
+                   (Test-Path 'HKLM://SOFTWARE//Classes//PowerPoint.Application')
+if ($officeInstalled) {
+    L '检测到已安装 Microsoft Office —— 跳过 PIA 复制，使用 GAC 里的官方版本'
+    # 清掉以前可能残留的旧 PIA，避免继续盖住 GAC
+    foreach ($f in (Get-ChildItem $appDir -Filter '*.dll' -ErrorAction SilentlyContinue)) {
+        if ($f.Name -ne 'ClassicToolbar.dll') { try { Remove-Item $f.FullName -Force } catch { } }
+    }
+} elseif (Test-Path $depDir) {
     $depFiles = Get-ChildItem $depDir -Filter *.dll
     Copy-Item (Join-Path $depDir '*.dll') $appDir -Force
-    L ('已复制依赖程序集：' + $depFiles.Count + ' 个')
+    L ('未安装 Office —— 已复制 PIA 依赖：' + $depFiles.Count + ' 个')
 } else {
     L '警告：包内没有「依赖」目录 —— 只有 WPS 的机器上可能加载失败'
 }
