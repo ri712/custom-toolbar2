@@ -790,6 +790,34 @@ namespace CustomToolbar2
         private static bool sFontDlgProbed;
         private static string sFontDlgId;
 
+        // 老式 CommandBars 的命令 id —— WPS 保留了这层兼容接口，mso 命令名认不出，
+        // 但 legacy id 可以。id=75 是「字体」对话框（从 CommandBars 枚举日志里查到的：
+        // "Equation Bar Popup Menu / id=75 / caption=字体(&F)..."）。
+        private const int LegacyIdFontDialog = 75;
+
+        private bool TryLegacyCommand(int id)
+        {
+            try
+            {
+                if (mHost == null || mHost.Bars == null) { return false; }
+                // ⚠️ 用后期绑定：office.dll 里 FindControl 的托管重载参数个数不确定，
+                //    直接调用编译不过（CS1501）。InvokeMember 走 IDispatch，最稳。
+                object ctl = mHost.Bars.GetType().InvokeMember(
+                    "FindControl",
+                    System.Reflection.BindingFlags.InvokeMethod | System.Reflection.BindingFlags.Public,
+                    null, mHost.Bars,
+                    new object[] { System.Reflection.Missing.Value, id,
+                                   System.Reflection.Missing.Value, System.Reflection.Missing.Value, true });
+                if (ctl == null) { Log("FindControl(Id=" + id + ") 没找到"); return false; }
+                ctl.GetType().InvokeMember("Execute",
+                    System.Reflection.BindingFlags.InvokeMethod | System.Reflection.BindingFlags.Public,
+                    null, ctl, null);
+                Log("已执行 legacy 命令 id=" + id);
+                return true;
+            }
+            catch (Exception ex) { Log("TryLegacyCommand(" + id + ") 失败: " + ex.Message); return false; }
+        }
+
         private bool TryHostDialog(string[] ids, string what)
         {
             if (mHost == null || mHost.Bars == null) { return false; }
@@ -853,7 +881,9 @@ namespace CustomToolbar2
             try
             {
                 if (mHost == null) { return; }
-                // 1) 先试宿主的原生字体对话框
+                // 1) 先试 legacy 命令 id（WPS 演示的字体对话框走这条路能找到）
+                if (TryLegacyCommand(LegacyIdFontDialog)) { return; }
+                // 2) 再试 mso 命令名
                 if (TryHostDialog(FontDlgIds, "字体对话框")) { return; }
                 // 2) 退路：自绘简版
                 DumpCommandBarsOnce();
