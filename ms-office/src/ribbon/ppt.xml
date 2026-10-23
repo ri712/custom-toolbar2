@@ -44,10 +44,10 @@
                注：WPS 演示的 <dropDown> 不会随光标刷新选中项（宿主限制，试过
                Invalidate / InvalidateControl / 延后 / 防抖 / 换成按钮都不行），
                这里以「三个宿主界面统一」为先。 -->
-          <dropDown id="fontBox" getLabel="GetFontLabel" label="字体" sizeString="微软雅黑"
+          <dropDown id="fontBox" getLabel="GetFontLabel" label="字体" sizeString="Microsoft YaHei Bold"
                     getItemCount="GetFontCount" getItemID="GetFontItemID" getItemLabel="GetFontItemLabel"
                     getSelectedItemIndex="GetFontSelectedIndex" onAction="OnPickFontFromList"/>
-          <dropDown id="sizeBox" getLabel="GetSizeLabel" label="字号" sizeString="小六00"
+          <dropDown id="sizeBox" getLabel="GetSizeLabel" label="字号" sizeString="100 point"
                     getItemCount="GetSizeCount" getItemID="GetSizeItemID" getItemLabel="GetSizeItemLabel"
                     getSelectedItemIndex="GetSizeSelectedIndex" onAction="OnPickSizeFromList"/>
           <button id="cmdFontDialog" label="字体设置" onAction="OnFontDialogEx"/>
