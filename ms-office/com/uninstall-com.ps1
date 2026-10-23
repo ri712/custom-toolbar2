@@ -34,17 +34,21 @@ $k4 = 'HKCU:\Software\Classes\WOW6432Node\CLSID\' + $clsid
 if (Test-Path $k4) { try { Remove-Item $k4 -Recurse -Force -ErrorAction Stop; L 'removed CLSID key (WOW6432Node)' } catch { L ('failed CLSID/32: ' + $_.Exception.Message) } }
 
 # 3) deployed assembly (keep a backup next to it)
-$appDir = Join-Path $env:APPDATA 'ClassicToolbar'
-$dll = Join-Path $appDir 'ClassicToolbar.dll'
+$appDir = Join-Path $env:APPDATA 'CustomToolbar2'
+$dll = Join-Path $appDir 'CustomToolbar2.dll'
 if (Test-Path $dll) {
     $bak = Join-Path $base 'com\_uninstalled'
     if (-not (Test-Path $bak)) { New-Item -ItemType Directory -Path $bak -Force | Out-Null }
     try {
-        Copy-Item $dll (Join-Path $bak 'ClassicToolbar.dll') -Force
+        Copy-Item $dll (Join-Path $bak 'CustomToolbar2.dll') -Force
         Remove-Item $dll -Force -ErrorAction Stop
         L 'deployed DLL removed (backup kept in com\_uninstalled)'
     } catch { L ('could not remove DLL: ' + $_.Exception.Message) }
 } else { L 'deployed DLL not present' }
 
 L ('still present? CLSID=' + (Test-Path $k3) + '  CLSID/32=' + (Test-Path $k4) + '  ProgID=' + (Test-Path $k2) + '  DLL=' + (Test-Path $dll))
+
+# 旧目录（产品改名前的 ClassicToolbar）如果有残留，一并清掉
+$oldDir = Join-Path $env:APPDATA 'ClassicToolbar'
+if (Test-Path $oldDir) { try { Remove-Item $oldDir -Recurse -Force; L 'removed old app dir: ClassicToolbar' } catch { } }
 L '=== done ==='

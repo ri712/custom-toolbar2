@@ -89,7 +89,7 @@ cd ms-office\com
 powershell -NoProfile -ExecutionPolicy Bypass -File build-com.ps1
 ```
 
-脚本会依次：编译 → 部署到 `%APPDATA%\ClassicToolbar\` → 注册 COM 类 →
+脚本会依次：编译 → 部署到 `%APPDATA%\CustomToolbar2\` → 注册 COM 类 →
 在 Office 三宿主登记 → 同步两套 ribbon XML。
 
 > ⚠️ 构建前**关掉 WPS / Office**：DLL 被占用时 `Copy-Item` 会静默失败，
@@ -107,7 +107,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File uninstall-com.ps1
 
 ```
 自定义工具栏2\               ← 成品（可直接安装，不用编译）
-  ClassicToolbar.dll
+  CustomToolbar2.dll
   ribbon\*.xml            WPS 用的界面定义
   ribbon-office\*.xml     MS Office 用的界面定义
   install.ps1 / uninstall.ps1
@@ -126,7 +126,7 @@ ms-office\                ← 源码
 
 ## 界面定义可以热改
 
-加载项**优先读取外部 XML**（`%APPDATA%\ClassicToolbar\ribbon\*.xml`），
+加载项**优先读取外部 XML**（`%APPDATA%\CustomToolbar2\ribbon\*.xml`），
 没有才退回内嵌资源。
 
 所以调整按钮文字、顺序这类改动，**改外部 XML + 重启宿主即可**，不必重新编译。

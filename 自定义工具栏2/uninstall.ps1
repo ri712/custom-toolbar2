@@ -37,8 +37,8 @@ foreach ($p in @(('HKCU:\Software\Classes\' + $progId),
 }
 
 # 4) 部署的 DLL 与 ribbon（不删日志/设置）
-$appDir = Join-Path $env:APPDATA 'ClassicToolbar'
-foreach ($f in @('ClassicToolbar.dll')) {
+$appDir = Join-Path $env:APPDATA 'CustomToolbar2'
+foreach ($f in @('CustomToolbar2.dll')) {
     $p = Join-Path $appDir $f
     if (Test-Path $p) { try { Remove-Item $p -Force; L ('已删除：' + $p) } catch { L ('删不掉（宿主占用？）：' + $p) } }
 }
@@ -50,4 +50,16 @@ foreach ($sub in @('ribbon', 'ribbon-office')) {
 L '=== 完成 ==='
 Write-Host ''
 Write-Host '卸载完成。重启 WPS / Office 后生效。' -ForegroundColor Green
+
+
+# 兼容清理：产品改名（2026-10-23）前的旧目录与旧 ProgId
+$oldAppDir = Join-Path $env:APPDATA 'ClassicToolbar'
+if (Test-Path $oldAppDir) { try { Remove-Item $oldAppDir -Recurse -Force; L 'removed old app dir' } catch { } }
+$oldProgId = 'ClassicToolbar.Connect'
+foreach ($app in @('Word', 'Excel', 'PowerPoint')) {
+    $k = 'HKCU://Software//Microsoft//Office//' + $app + '\Addins\' + $oldProgId
+    if (Test-Path $k) { try { Remove-Item $k -Recurse -Force } catch { } }
+}
+$koc = 'HKCU://Software//Classes//' + $oldProgId
+if (Test-Path $koc) { try { Remove-Item $koc -Recurse -Force } catch { } }
 Write-Host ('日志：' + $log)

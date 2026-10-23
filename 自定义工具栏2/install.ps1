@@ -2,7 +2,7 @@
 # 装到当前用户，不需要管理员权限。
 #
 # 做四件事：
-#   1. 把 DLL 和两套 ribbon 复制到 %APPDATA%\ClassicToolbar
+#   1. 把 DLL 和两套 ribbon 复制到 %APPDATA%\CustomToolbar2
 #   2. 注册 COM 类（HKCU，32/64 两个注册表视图都写 —— 少写一个会出现
 #      "能出现在加载项列表里但加载失败"）
 #   3. 在 MS Office 的 Word/Excel/PowerPoint 下登记加载项
@@ -17,7 +17,7 @@ Set-Content -Path $log -Value ('=== 安装 自定义工具栏2  ' + (Get-Date -F
 
 $clsid   = '{7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70}'
 $progId  = 'CustomToolbar2.Connect'
-$asmName = 'ClassicToolbar, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'
+$asmName = 'CustomToolbar2, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'
 $friendly = '自定义工具栏2'
 
 # ---------- 0) 提示：宿主在运行会锁住 DLL ----------
@@ -28,16 +28,39 @@ if ($busy) {
 }
 
 # ---------- 1) 复制文件 ----------
-$appDir = Join-Path $env:APPDATA 'ClassicToolbar'
+$appDir = Join-Path $env:APPDATA 'CustomToolbar2'
 if (-not (Test-Path $appDir)) { New-Item -ItemType Directory -Path $appDir -Force | Out-Null }
+
+# ---------- 0.5) 旧目录迁移（ClassicToolbar -> CustomToolbar2）----------
+# 2026-10-23 产品改名：部署目录从 %APPDATA%\ClassicToolbar 挪到 %APPDATA%\CustomToolbar2。
+# 旧目录里的用户设置（自动切换开关）要搬过来；符号注册表数据也要迁移；
+# 迁移完删除旧目录，避免两套并存。
+$oldDir = Join-Path $env:APPDATA 'ClassicToolbar'
+if (Test-Path $oldDir) {
+    foreach ($f in (Get-ChildItem $oldDir -Filter 'auto-show-tab-*.txt' -ErrorAction SilentlyContinue)) {
+        Copy-Item $f.FullName (Join-Path $appDir $f.Name) -Force
+    }
+    L '已迁移设置文件（自动切换开关）'
+    $oldSym = 'HKCU:\Software\VB and VBA Program Settings\ClassicToolbar\Symbols'
+    $newSym = 'HKCU:\Software\VB and VBA Program Settings\CustomToolbar2\Symbols'
+    if ((Test-Path $oldSym) -and -not (Test-Path $newSym)) {
+        try {
+            Copy-Item $oldSym $newSym
+            L '已迁移符号栏注册表数据'
+        } catch { L ('符号迁移失败（不影响安装）：' + $_.Exception.Message) }
+    }
+    try { Remove-Item $oldDir -Recurse -Force; L '已删除旧目录 %APPDATA%\ClassicToolbar' } catch { L ('旧目录删除失败：' + $_.Exception.Message) }
+}
+
+
 $src = Join-Path $base '自定义工具栏2'
-Copy-Item (Join-Path $src 'ClassicToolbar.dll') (Join-Path $appDir 'ClassicToolbar.dll') -Force
+Copy-Item (Join-Path $src 'CustomToolbar2.dll') (Join-Path $appDir 'CustomToolbar2.dll') -Force
 foreach ($sub in @('ribbon', 'ribbon-office')) {
     $d = Join-Path $appDir $sub
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
     Copy-Item (Join-Path (Join-Path $src $sub) '*.xml') $d -Force
 }
-$depDll = Join-Path $appDir 'ClassicToolbar.dll'
+$depDll = Join-Path $appDir 'CustomToolbar2.dll'
 L ('已复制到：' + $appDir)
 
 # Office 主互操作程序集（PIA）。
@@ -55,7 +78,7 @@ if ($officeInstalled) {
     L '检测到已安装 Microsoft Office —— 跳过 PIA 复制，使用 GAC 里的官方版本'
     # 清掉以前可能残留的旧 PIA，避免继续盖住 GAC
     foreach ($f in (Get-ChildItem $appDir -Filter '*.dll' -ErrorAction SilentlyContinue)) {
-        if ($f.Name -ne 'ClassicToolbar.dll') { try { Remove-Item $f.FullName -Force } catch { } }
+        if ($f.Name -ne 'CustomToolbar2.dll') { try { Remove-Item $f.FullName -Force } catch { } }
     }
 } elseif (Test-Path $depDir) {
     $depFiles = Get-ChildItem $depDir -Filter *.dll
@@ -75,7 +98,7 @@ L ('已解除文件锁定标记：' + $unblocked + ' 个')
 
 # 复制校验：宿主在运行时 Copy-Item 会**静默失败**，留下旧的 DLL ——
 # 用户会以为装了新版、其实跑的是旧版（本项目踩过）。
-$srcLen = (Get-Item (Join-Path $src 'ClassicToolbar.dll')).Length
+$srcLen = (Get-Item (Join-Path $src 'CustomToolbar2.dll')).Length
 $depLen = 0
 if (Test-Path $depDll) { $depLen = (Get-Item $depDll).Length }
 if ($srcLen -ne $depLen) {
@@ -92,14 +115,14 @@ L ('DLL 复制校验通过：' + $depLen + ' 字节')
 # 这里把旧键清掉（加载项登记 + WPS 白名单），避免新旧两个名字同时出现。
 $oldProgId = 'ClassicToolbar.Connect'
 foreach ($app in @('Word', 'Excel', 'PowerPoint')) {
-    $k = 'HKCU://Software//Microsoft//Office//' + $app + '\Addins\' + $oldProgId
+    $k = 'HKCU:\Software\Microsoft\Office\' + $app + '\Addins\' + $oldProgId
     if (Test-Path $k) { try { Remove-Item $k -Recurse -Force; L ('已移除旧加载项键：' + $app) } catch { } }
 }
 foreach ($comp in @('WPS', 'ET', 'WPP')) {
-    $kw = 'HKCU://Software//Kingsoft//Office//' + $comp + '\AddinsWL'
+    $kw = 'HKCU:\Software\Kingsoft\Office\' + $comp + '\AddinsWL'
     if (Test-Path $kw) {
         try { Remove-ItemProperty -Path $kw -Name $oldProgId -Force; L ('已移除旧 WPS 白名单：' + $comp) } catch { }
-$koc = 'HKCU://Software//Classes//' + $oldProgId
+$koc = 'HKCU:\Software\Classes\' + $oldProgId
 if (Test-Path $koc) { try { Remove-Item $koc -Recurse -Force; L '已移除旧 ProgID 类键' } catch { } }
     }
 }

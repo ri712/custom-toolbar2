@@ -19,6 +19,6 @@
   在**装了 Microsoft Office** 的机器上，它们已经在全局程序集缓存（GAC）里；
   但在**只装了 WPS、没有 MS Office** 的机器上并不存在 ——
   缺少它们会导致 COM 类创建失败，WPS 会提示「加载项存在问题，启用失败」。
-  因此随包提供一份，安装时复制到 %APPDATA%\ClassicToolbar\ 供加载项使用。
+  因此随包提供一份，安装时复制到 %APPDATA%\CustomToolbar2\ 供加载项使用。
 
 本项目自身的代码采用 Mozilla Public License 2.0，见 LICENSE。
