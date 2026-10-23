@@ -122,7 +122,7 @@ L ('ribbon synced = ' + $ribbonDir)
 # fail to load ("鏈姞杞姐€傚姞杞?COM 鍔犺浇椤规椂鍑虹幇杩愯閿欒銆?).  The DLL itself is built
 # /platform:anycpu above, so the same assembly works for both bitnesses.
 $clsid   = '{7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70}'
-$progId  = 'ClassicToolbar.Connect'
+$progId  = 'CustomToolbar2.Connect'
 $asmName = 'ClassicToolbar, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'
 $codeBase = 'file:///' + ($depDll -replace '\\','/')
 

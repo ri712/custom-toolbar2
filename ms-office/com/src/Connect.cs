@@ -30,7 +30,7 @@ namespace ClassicToolbar
 {
     [ComVisible(true)]
     [Guid("7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70")]
-    [ProgId("ClassicToolbar.Connect")]
+    [ProgId("CustomToolbar2.Connect")]
     // 不要用 ClassInterfaceType.None：功能区回调（OnAddinLoad/OnMso/...）不属于任何接口，
     // None 模式下 IDispatch 找不到它们，Office 会静默地一个都不调用（选项卡却照常渲染）。
     [ClassInterface(ClassInterfaceType.AutoDual)]

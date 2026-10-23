@@ -16,7 +16,7 @@ function L($m) { $m | Add-Content -Path $log -Encoding UTF8 }
 Set-Content -Path $log -Value ('=== 安装 自定义工具栏2  ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ===') -Encoding UTF8
 
 $clsid   = '{7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70}'
-$progId  = 'ClassicToolbar.Connect'
+$progId  = 'CustomToolbar2.Connect'
 $asmName = 'ClassicToolbar, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'
 $friendly = '自定义工具栏2'
 
@@ -86,6 +86,23 @@ if ($srcLen -ne $depLen) {
     exit 1
 }
 L ('DLL 复制校验通过：' + $depLen + ' 字节')
+
+# ---------- 1.5) 旧 ProgId 迁移 ----------
+# 以前键名叫 ClassicToolbar.Connect，2026-10-23 改为 CustomToolbar2.Connect。
+# 这里把旧键清掉（加载项登记 + WPS 白名单），避免新旧两个名字同时出现。
+$oldProgId = 'ClassicToolbar.Connect'
+foreach ($app in @('Word', 'Excel', 'PowerPoint')) {
+    $k = 'HKCU://Software//Microsoft//Office//' + $app + '\Addins\' + $oldProgId
+    if (Test-Path $k) { try { Remove-Item $k -Recurse -Force; L ('已移除旧加载项键：' + $app) } catch { } }
+}
+foreach ($comp in @('WPS', 'ET', 'WPP')) {
+    $kw = 'HKCU://Software//Kingsoft//Office//' + $comp + '\AddinsWL'
+    if (Test-Path $kw) {
+        try { Remove-ItemProperty -Path $kw -Name $oldProgId -Force; L ('已移除旧 WPS 白名单：' + $comp) } catch { }
+$koc = 'HKCU://Software//Classes//' + $oldProgId
+if (Test-Path $koc) { try { Remove-Item $koc -Recurse -Force; L '已移除旧 ProgID 类键' } catch { } }
+    }
+}
 
 # ---------- 2) 注册 COM 类 ----------
 $codeBase = 'file:///' + ($depDll -replace '\\', '/')

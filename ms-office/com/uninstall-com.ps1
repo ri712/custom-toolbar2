@@ -10,7 +10,8 @@ function L($m) { $m | Add-Content -Path $log -Encoding UTF8 }
 Set-Content -Path $log -Value ('=== uninstall-com ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ===') -Encoding UTF8
 
 $clsid  = '{7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70}'
-$progId = 'ClassicToolbar.Connect'
+$progId = 'CustomToolbar2.Connect'
+$oldProgId = 'ClassicToolbar.Connect'
 
 if (Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue) {
     L 'WARNING: Office is running -- close Word/Excel/PowerPoint first (the DLL is locked)'

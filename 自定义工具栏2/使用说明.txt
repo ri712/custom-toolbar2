@@ -61,7 +61,7 @@
    · 装完看不到选项卡 → 确认**打开了文档**（加载项跟着文档加载，
      只开应用不开文档不会触发）
    · WPS 里没有 → 检查注册表
-     HKCU\Software\Kingsoft\Office\ET\AddinsWL 下有没有 ClassicToolbar.Connect
+     HKCU\Software\Kingsoft\Office\ET\AddinsWL 下有没有 CustomToolbar2.Connect
    · Office 里没有 → 文件 → 选项 → 加载项 → COM 加载项 → 看有没有「自定义工具栏2」被禁用
 
 
