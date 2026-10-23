@@ -1,4 +1,4 @@
-﻿# 自定义工具栏2（COM 加载项）卸载脚本
+# 自定义工具栏2（COM 加载项）卸载脚本
 # 只删注册项和部署文件；%APPDATA%\ClassicToolbar 下的日志与备份会保留。
 
 $ErrorActionPreference = 'Continue'
@@ -9,7 +9,7 @@ function L($m) { $m | Add-Content -Path $log -Encoding UTF8 }
 Set-Content -Path $log -Value ('=== 卸载 自定义工具栏2  ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ===') -Encoding UTF8
 
 $clsid  = '{7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70}'
-$progId = 'ClassicToolbar.Connect'
+$progId = 'CustomToolbar2.Connect'
 
 if (Get-Process wps,et,wpp,WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue) {
     L '警告：宿主程序正在运行，DLL 可能删不掉（注册项仍会清理）'
