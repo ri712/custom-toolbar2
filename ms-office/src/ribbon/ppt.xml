@@ -40,10 +40,11 @@
                宿主连文字都不画（12px 空白条），size="large" 又把图标带回来。
                详见 word.xml 同位置注释 / 安装说明坑 18。 -->
           <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
-          <!-- 字体/字号下拉框，与 word.xml / excel.xml 保持一致。
-               注：WPS 演示的 <dropDown> 不会随光标刷新选中项（宿主限制，试过
-               Invalidate / InvalidateControl / 延后 / 防抖 / 换成按钮都不行），
-               这里以「三个宿主界面统一」为先。 -->
+          <!-- 字体/字号都用自绘下拉框，外观一致（2026-10-23）。
+               WPS 演示的字体框不暴露给 add-in（FontName / Font 两个 idMso 都被丢弃），
+               字号框 FontSize 虽然能引用，但原生样式和自绘字体框并排看很别扭
+               （两者不同步），所以统一用自绘的。
+               代价：选中项不随光标刷新（宿主延迟约 2 秒，非我方可控）。 -->
           <dropDown id="fontBox" getLabel="GetFontLabel" label="字体" sizeString="Microsoft YaHei Bold"
                     getItemCount="GetFontCount" getItemID="GetFontItemID" getItemLabel="GetFontItemLabel"
                     getSelectedItemIndex="GetFontSelectedIndex" onAction="OnPickFontFromList"/>
