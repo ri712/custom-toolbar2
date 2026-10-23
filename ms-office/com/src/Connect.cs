@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 19:50 exec-anyway";
+        internal const string BuildTag = "2026-10-23 19:53 select-first";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -809,6 +809,7 @@ namespace CustomToolbar2
             {
                 if (mHost == null || mHost.Bars == null) { Log("legacy: 无 CommandBars"); return false; }
                 var bars = mHost.Bars;
+                bool anyDisabled = false;
                 for (int i = 1; i <= bars.Count; i++)
                 {
                     Office.CommandBar bar = null;
@@ -839,6 +840,13 @@ namespace CustomToolbar2
                         bool en = false;
                         try { en = ctl.Enabled; } catch { }
                         Log("legacy 命中: " + bar.Name + " / " + ctl.Caption + " enabled=" + en);
+                        if (!en)
+                        {
+                            // 禁用说明当前没有可作用的对象（没选中文本框/文字）——
+                            // 强执行只会拿到 E_FAIL，跳过继续找别的。
+                            anyDisabled = true;
+                            continue;
+                        }
                         try
                         {
                             ctl.Execute();
@@ -848,7 +856,7 @@ namespace CustomToolbar2
                         catch (Exception ex) { Log("legacy execute 失败: " + ex.Message); }
                     }
                 }
-                Log("legacy 命令没找到: id=" + id + " caption=" + captionPrefix + " (遍历 " + bars.Count + " 个 bar)");
+                Log("legacy 命令不可用: id=" + id + " caption=" + captionPrefix + (anyDisabled ? " （命中项全为禁用：请先选中文本框/文字）" : " （未命中）"));
             }
             catch (Exception ex) { Log("TryLegacyCommand failed: " + ex.Message); }
             return false;
@@ -918,7 +926,16 @@ namespace CustomToolbar2
             {
                 if (mHost == null) { return; }
                 // 1) 先试 legacy 命令 id（WPS 演示的字体对话框走这条路能找到）
+                bool hasTarget = false;
+                try { hasTarget = mHost.GetFontName() != null || mHost.GetFontSize() > 0; } catch { }
                 if (TryLegacyCommand(LegacyIdFontDialog, "字体")) { return; }
+                // 没选中文本框时，「字体」命令在宿主的菜单里本来就是灰的 —— 提示用户先选，
+                // 而不是塞给他一个自绘对话框。
+                System.Windows.Forms.MessageBox.Show(
+                    "请先选中文本框（或框里的文字），再点「字体设置」。",
+                    "字体设置", System.Windows.Forms.MessageBoxButtons.OK,
+                    System.Windows.Forms.MessageBoxIcon.Information);
+                return;
                 // 2) 再试 mso 命令名
                 if (TryHostDialog(FontDlgIds, "字体对话框")) { return; }
                 // 2) 退路：自绘简版
