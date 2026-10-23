@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 20:00 dyn-size";
+        internal const string BuildTag = "2026-10-23 20:04 fast-poll-150";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -105,7 +105,9 @@ namespace CustomToolbar2
         private readonly bool[] mUndoState = new bool[2];
         private bool mUndoSeen;
         private System.Windows.Forms.Timer mUndoTimer;
-        private const int UndoPollMs = 400;
+        // 400ms 太慢：光标移动后字体/字号要等半秒才跟上（用户反馈"反应慢"）。
+        // 这些调用都是进程内 COM，150ms 一轮没什么负担。
+        private const int UndoPollMs = 150;
 
         // ---------------------------------------------------------------- IDTExtensibility2
         public void OnConnection(object Application, ext_ConnectMode ConnectMode, object AddInInst, ref Array custom)
