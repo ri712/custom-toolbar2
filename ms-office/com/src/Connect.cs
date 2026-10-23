@@ -37,6 +37,9 @@ namespace CustomToolbar2
     public class Connect : IDTExtensibility2, Office.IRibbonExtensibility
     {
         // ---------------------------------------------------------------- 状态
+        // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
+        // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
+        internal const string BuildTag = "2026-10-23 19:38 legacy75+vermark";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -110,6 +113,7 @@ namespace CustomToolbar2
             try
             {
                 mHost = CreateAdapter(Application);
+                Log("=== DLL 版本: " + BuildTag + " ===");
                 Log("OnConnection host=" + (mHost == null ? "unknown" : mHost.Kind.ToString()));
                 if (mHost != null) { mHost.HookEvents(RefreshAll); }
                 StartUndoTimer();
