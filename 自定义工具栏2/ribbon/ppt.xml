@@ -40,13 +40,16 @@
                宿主连文字都不画（12px 空白条），size="large" 又把图标带回来。
                详见 word.xml 同位置注释 / 安装说明坑 18。 -->
           <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
-          <!-- 2026-10-23：演示的 <dropDown> 不响应 Invalidate，选中项永远停在旧值，
-               改成按钮 —— 按钮的 getLabel 每次刷新都会重新求值，显示即时且可靠。
-               点击弹出列表选择。sizeString 固定宽度避免布局跳动。 -->
-          <button id="btnFont" getLabel="GetFontButtonLabel" label="字体"
-                  sizeString="字体：微软雅黑" onAction="OnFontButtonClick"/>
-          <button id="btnSize" getLabel="GetSizeButtonLabel" label="字号"
-                  sizeString="字号：小六00" onAction="OnSizeButtonClick"/>
+          <!-- 字体/字号下拉框，与 word.xml / excel.xml 保持一致。
+               注：WPS 演示的 <dropDown> 不会随光标刷新选中项（宿主限制，试过
+               Invalidate / InvalidateControl / 延后 / 防抖 / 换成按钮都不行），
+               这里以「三个宿主界面统一」为先。 -->
+          <dropDown id="fontBox" getLabel="GetFontLabel" label="字体" sizeString="微软雅黑"
+                    getItemCount="GetFontCount" getItemID="GetFontItemID" getItemLabel="GetFontItemLabel"
+                    getSelectedItemIndex="GetFontSelectedIndex" onAction="OnPickFontFromList"/>
+          <dropDown id="sizeBox" getLabel="GetSizeLabel" label="字号" sizeString="小六00"
+                    getItemCount="GetSizeCount" getItemID="GetSizeItemID" getItemLabel="GetSizeItemLabel"
+                    getSelectedItemIndex="GetSizeSelectedIndex" onAction="OnPickSizeFromList"/>
           <button id="cmdFontDialog" label="字体设置" onAction="OnFontDialogEx"/>
           <toggleButton id="fmtBold"      label="加粗"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
           <toggleButton id="fmtItalic"    label="倾斜"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>

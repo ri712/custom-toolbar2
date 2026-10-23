@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 20:42 font-size-buttons";
+        internal const string BuildTag = "2026-10-23 20:55 back-to-dropdown";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -798,29 +798,37 @@ namespace CustomToolbar2
             return bmp;
         }
 
-        // ================= 字体/字号按钮（WPS 演示，2026-10-23） =================
+        // ================= 字体/字号按钮（2026-10-23 试过，当前未使用） =================
+        // 背景：演示的 dropDown 不随光标刷新，曾改成按钮绕过，但按钮同样要等宿主
+        // 的空闲周期（约 2 秒）才重绘。最终改回下拉框，与 Word/Excel 统一。
+        // 这几个回调暂时保留，若将来需要「点击弹列表」可以直接复用。
         // 演示的 <dropDown> 不响应 Invalidate，选中项永远停在旧值。
         // 改成按钮：getLabel 每次刷新都重新求值 → 显示即时可靠；点击弹列表选择。
         public string GetFontButtonLabel(Office.IRibbonControl c)
         {
+            string result = "字体";
             try
             {
                 string f = CurFont();
-                if (!string.IsNullOrEmpty(f)) { return "字体：" + f; }
+                if (!string.IsNullOrEmpty(f)) { result = "字体：" + f; }
             }
             catch { }
-            return "字体";
+            // 诊断：如果点一次只出现一次、值变了不出现，说明 Invalidate 没让 WPS 重新求值
+            Log("GetFontButtonLabel -> " + result);
+            return result;
         }
 
         public string GetSizeButtonLabel(Office.IRibbonControl c)
         {
+            string result = "字号";
             try
             {
                 double sz = CurSize();
-                if (sz > 0) { return "字号：" + FormatSizeText(sz); }
+                if (sz > 0) { result = "字号：" + FormatSizeText(sz); }
             }
             catch { }
-            return "字号";
+            Log("GetSizeButtonLabel -> " + result);
+            return result;
         }
 
         public void OnFontButtonClick(Office.IRibbonControl c)
@@ -1573,6 +1581,9 @@ namespace CustomToolbar2
                             {
                                 Log("font 稳定，重建功能区 [" + fn + "]");
                                 try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }
+                                // WPS 演示把 Invalidate 排队到空闲周期（实测约 2 秒），
+                                // 主动抽一次消息队列，让它立刻重建。
+                                try { System.Windows.Forms.Application.DoEvents(); } catch { }
                             }
                         }, 120);
                     }
@@ -1593,6 +1604,7 @@ namespace CustomToolbar2
                             {
                                 Log("size 稳定，重建功能区 [" + fs + "]");
                                 try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }
+                                try { System.Windows.Forms.Application.DoEvents(); } catch { }
                             }
                         }, 120);
                     }
