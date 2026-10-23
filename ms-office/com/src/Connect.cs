@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 19:42 iterate-bars";
+        internal const string BuildTag = "2026-10-23 19:47 caption-match";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -819,17 +819,19 @@ namespace CustomToolbar2
                     {
                         Office.CommandBarControl ctl = null;
                         try { ctl = bar.Controls[j]; } catch { continue; }
+                        // Id 在 WPS 里不可靠（dump 能读到 75，但遍历时匹配不上），
+                        // caption 才是稳的 —— 两者任一匹配即可。
                         bool match = false;
-                        try
+                        try { if (id > 0 && ctl.Id == id) { match = true; } } catch { }
+                        if (!match && !string.IsNullOrEmpty(captionPrefix))
                         {
-                            if (id > 0) { match = (ctl.Id == id); }
-                            else
+                            try
                             {
                                 string cap = ctl.Caption;
-                                match = !string.IsNullOrEmpty(cap) && cap.StartsWith(captionPrefix);
+                                if (!string.IsNullOrEmpty(cap) && cap.StartsWith(captionPrefix)) { match = true; }
                             }
+                            catch { }
                         }
-                        catch { continue; }
                         if (!match) { continue; }
                         try
                         {
@@ -843,7 +845,7 @@ namespace CustomToolbar2
                         catch (Exception ex) { Log("legacy execute 失败: " + ex.Message); }
                     }
                 }
-                Log("legacy 命令没找到: id=" + id + " caption=" + captionPrefix);
+                Log("legacy 命令没找到: id=" + id + " caption=" + captionPrefix + " (遍历 " + bars.Count + " 个 bar)");
             }
             catch (Exception ex) { Log("TryLegacyCommand failed: " + ex.Message); }
             return false;
