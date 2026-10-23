@@ -50,10 +50,10 @@
                宿主连文字都不画（12px 空白条），size="large" 又把图标带回来。
                详见 word.xml 同位置注释 / 安装说明坑 18。 -->
           <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
-          <dropDown id="fontBox" label="字体" sizeString="微软雅黑"
+          <dropDown id="fontBox" getLabel="GetFontLabel" label="字体" sizeString="微软雅黑"
                     getItemCount="GetFontCount" getItemID="GetFontItemID" getItemLabel="GetFontItemLabel"
                     getSelectedItemIndex="GetFontSelectedIndex" onAction="OnPickFontFromList"/>
-          <dropDown id="sizeBox" label="字号" sizeString="小六00"
+          <dropDown id="sizeBox" getLabel="GetSizeLabel" label="字号" sizeString="小六00"
                     getItemCount="GetSizeCount" getItemID="GetSizeItemID" getItemLabel="GetSizeItemLabel"
                     getSelectedItemIndex="GetSizeSelectedIndex" onAction="OnPickSizeFromList"/>
           <button id="cmdFormatCellsDialog" label="单元格格式" onAction="OnMso" tag="FormatCellsDialog"/>

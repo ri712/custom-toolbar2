@@ -5,7 +5,7 @@
 <customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
   <ribbon>
     <tabs>
-      <tab id="tabClassicToolbar" label="自定义工具栏2" insertBeforeMso="TabHome">
+      <tab id="tabCustomToolbar2" label="自定义工具栏2" insertBeforeMso="TabHome">
 
         <group id="grpCommon" label="常用">
           <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
@@ -83,10 +83,10 @@
                按下态由 modFmtState.OnFmtToggle 用 ExecuteMso 转发原生命令后 Invalidate，
                光标移动时由宿主选区事件（clsXxxEvents）刷新。 -->
           <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
-          <dropDown id="fontBox" label="字体" sizeString="微软雅黑"
+          <dropDown id="fontBox" getLabel="GetFontLabel" label="字体" sizeString="微软雅黑"
                     getItemCount="GetFontCount" getItemID="GetFontItemID" getItemLabel="GetFontItemLabel"
                     getSelectedItemIndex="GetFontSelectedIndex" onAction="OnPickFontFromList"/>
-          <dropDown id="sizeBox" label="字号" sizeString="小六00"
+          <dropDown id="sizeBox" getLabel="GetSizeLabel" label="字号" sizeString="小六00"
                     getItemCount="GetSizeCount" getItemID="GetSizeItemID" getItemLabel="GetSizeItemLabel"
                     getSelectedItemIndex="GetSizeSelectedIndex" onAction="OnPickSizeFromList"/>
           <button id="cmdFontDialog" label="字体设置" onAction="OnMso" tag="FontDialog"/>

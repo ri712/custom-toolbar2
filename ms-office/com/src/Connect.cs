@@ -443,7 +443,17 @@ namespace CustomToolbar2
 
         // 标签固定显示「字体」——当前值由下拉框自己显示（getSelectedItemIndex）。
         // 用户明确要求左边是固定词，不是一个会变的字体名。
-        public string GetFontLabel(Office.IRibbonControl c) { return "字体"; }
+        // 同字号：标签带当前字体名，否则 WPS 演示里下拉框不刷新。
+        public string GetFontLabel(Office.IRibbonControl c)
+        {
+            try
+            {
+                string cur = CurFont();
+                if (!string.IsNullOrEmpty(cur)) { return cur; }
+            }
+            catch { }
+            return "字体";
+        }
         public int GetFontCount(Office.IRibbonControl c) { return FontList().Length; }
         public string GetFontItemLabel(Office.IRibbonControl c, int index)
         {
@@ -506,7 +516,26 @@ namespace CustomToolbar2
         }
 
         // 同理：标签固定「字号」，当前字号由下拉框显示。
-        public string GetSizeLabel(Office.IRibbonControl c) { return "字号"; }
+        // WPS 演示的 <dropDown> 收到 Invalidate 后**不重新查询选中项**（Office 会），
+        // 所以下拉框里显示的永远是旧值。唯一可靠的刷新途径是让**标签**带当前值——
+        // 标签在每次 InvalidateControl 时都会重新求值。
+        public string GetSizeLabel(Office.IRibbonControl c)
+        {
+            try
+            {
+                double cur = CurSize();
+                if (cur > 0) { return FormatSizeText(cur); }
+            }
+            catch { }
+            return "字号";
+        }
+        private static string FormatSizeText(double pt)
+        {
+            string s = (Math.Abs(pt - Math.Round(pt)) < 0.01)
+                ? ((int)Math.Round(pt)).ToString()
+                : pt.ToString("0.#");
+            return s;
+        }
         public int GetSizeCount(Office.IRibbonControl c) { return SizeCount(); }
         public string GetSizeItemLabel(Office.IRibbonControl c, int index)
         {
@@ -737,6 +766,160 @@ namespace CustomToolbar2
                 brush.Dispose(); border.Dispose();
             }
             return bmp;
+        }
+
+        // ================= 简版「字体设置 / 段落设置」对话框 =================
+        // WPS 演示不支持 FontDialog / ParagraphDialog 这两个 mso 命令
+        // （OnMso 会抛「值不在预期的范围内」），宿主也没有对应的 COM 对话框可用，
+        // 所以这两个按钮在演示里改用自绘的简版对话框；Word/Excel 仍走原生对话框。
+        private static System.Windows.Forms.Label Dlbl(string text, int x, int y)
+        {
+            System.Windows.Forms.Label l = new System.Windows.Forms.Label();
+            l.Text = text; l.Left = x; l.Top = y; l.Width = 52; l.Height = 22;
+            l.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            return l;
+        }
+
+        public void OnFontDialogEx(Office.IRibbonControl c)
+        {
+            try
+            {
+                if (mHost == null) { return; }
+                using (System.Windows.Forms.Form f = new System.Windows.Forms.Form())
+                {
+                    f.Text = "字体设置";
+                    f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+                    f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+                    f.MaximizeBox = false; f.MinimizeBox = false;
+                    f.ClientSize = new System.Drawing.Size(392, 210);
+
+                    string curFont = "";
+                    try { curFont = mHost.GetFontName() ?? ""; } catch { }
+                    double curSize = 0;
+                    try { curSize = mHost.GetFontSize(); } catch { }
+
+                    // 字体
+                    System.Windows.Forms.ComboBox cbFont = new System.Windows.Forms.ComboBox();
+                    cbFont.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+                    cbFont.Left = 62; cbFont.Top = 14; cbFont.Width = 300;
+                    string[] fonts = FontList();
+                    cbFont.Items.AddRange(fonts);
+                    int fi = Array.IndexOf(fonts, curFont);
+                    if (fi >= 0) { cbFont.SelectedIndex = fi; }
+                    else { cbFont.Items.Insert(0, curFont); cbFont.SelectedIndex = 0; }
+
+                    // 字号
+                    System.Windows.Forms.ComboBox cbSize = new System.Windows.Forms.ComboBox();
+                    cbSize.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDown;
+                    cbSize.Left = 62; cbSize.Top = 48; cbSize.Width = 120;
+                    for (int i = 0; i < SizeCount(); i++) { cbSize.Items.Add(SizeText(i)); }
+                    if (curSize > 0) { cbSize.Text = FormatSizeText(curSize); }
+
+                    // 颜色（12 色块）
+                    int picked = -1;
+                    for (int i = 0; i < ColorRgb.Length; i++)
+                    {
+                        System.Windows.Forms.Button b = new System.Windows.Forms.Button();
+                        int idx = i;
+                        b.Left = 62 + (i % 6) * 44; b.Top = 84 + (i / 6) * 34;
+                        b.Width = 38; b.Height = 28;
+                        b.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+                        b.BackColor = System.Drawing.Color.FromArgb(255, (ColorRgb[i] >> 16) & 0xFF,
+                                                                   (ColorRgb[i] >> 8) & 0xFF, ColorRgb[i] & 0xFF);
+                        b.Click += (s2, e2) => { picked = idx; };
+                        f.Controls.Add(b);
+                    }
+
+                    // 上标 / 下标
+                    System.Windows.Forms.CheckBox chkSup = new System.Windows.Forms.CheckBox();
+                    chkSup.Text = "上标"; chkSup.Left = 62; chkSup.Top = 158; chkSup.Width = 70;
+                    System.Windows.Forms.CheckBox chkSub = new System.Windows.Forms.CheckBox();
+                    chkSub.Text = "下标"; chkSub.Left = 150; chkSub.Top = 158; chkSub.Width = 70;
+                    f.Controls.Add(chkSup); f.Controls.Add(chkSub);
+
+                    // 确定 / 取消
+                    System.Windows.Forms.Button ok = new System.Windows.Forms.Button();
+                    ok.Text = "确定"; ok.Left = 214; ok.Top = 172; ok.Width = 72; ok.Height = 26;
+                    ok.DialogResult = System.Windows.Forms.DialogResult.OK;
+                    System.Windows.Forms.Button cancel = new System.Windows.Forms.Button();
+                    cancel.Text = "取消"; cancel.Left = 294; cancel.Top = 172; cancel.Width = 72; cancel.Height = 26;
+                    cancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
+                    f.AcceptButton = ok; f.CancelButton = cancel;
+
+                    f.Controls.Add(Dlbl("字体", 8, 14)); f.Controls.Add(cbFont);
+                    f.Controls.Add(Dlbl("字号", 8, 48)); f.Controls.Add(cbSize);
+                    f.Controls.Add(Dlbl("颜色", 8, 84));
+                    f.Controls.Add(ok); f.Controls.Add(cancel);
+
+                    if (f.ShowDialog() != System.Windows.Forms.DialogResult.OK) { return; }
+
+                    // 应用
+                    if (cbFont.SelectedIndex >= 0) { mHost.SetFontName(cbFont.Text); }
+                    double pt;
+                    if (double.TryParse(cbSize.Text, out pt) && pt > 0) { mHost.SetFontSize(pt); }
+                    PptHost ppt = mHost as PptHost;
+                    if (ppt != null)
+                    {
+                        if (picked >= 0) { ppt.SetFontColorRgb(ColorRgb[picked]); }
+                        if (chkSup.Checked) { ppt.HandleToggle("Superscript", true); }
+                        if (chkSub.Checked) { ppt.HandleToggle("Subscript", true); }
+                    }
+                    Log("OnFontDialogEx: " + cbFont.Text + " / " + cbSize.Text +
+                        (picked >= 0 ? " / 色" + ColorNames[picked] : ""));
+                    mLastFont = null; mLastSize = -1;
+                    try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }
+                }
+            }
+            catch (Exception ex) { Log("OnFontDialogEx failed: " + ex.Message); }
+        }
+
+        public void OnParaDialogEx(Office.IRibbonControl c)
+        {
+            try
+            {
+                PptHost ppt = mHost as PptHost;
+                if (ppt == null) { return; }
+                using (System.Windows.Forms.Form f = new System.Windows.Forms.Form())
+                {
+                    f.Text = "段落设置";
+                    f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+                    f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+                    f.MaximizeBox = false; f.MinimizeBox = false;
+                    f.ClientSize = new System.Drawing.Size(300, 132);
+
+                    string[] names = { "左对齐", "居中", "右对齐", "两端对齐" };
+                    string[] tags  = { "AlignLeft", "AlignCenter", "AlignRight", "AlignJustify" };
+                    System.Windows.Forms.RadioButton[] rbs = new System.Windows.Forms.RadioButton[4];
+                    bool? cur = ppt.GetTogglePressed("AlignLeft");
+                    for (int i = 0; i < 4; i++)
+                    {
+                        rbs[i] = new System.Windows.Forms.RadioButton();
+                        rbs[i].Text = names[i];
+                        rbs[i].Left = 20 + (i % 2) * 130;
+                        rbs[i].Top = 18 + (i / 2) * 30;
+                        rbs[i].Width = 120;
+                        if (i == 0) { rbs[i].Checked = true; }
+                        f.Controls.Add(rbs[i]);
+                    }
+
+                    System.Windows.Forms.Button ok = new System.Windows.Forms.Button();
+                    ok.Text = "确定"; ok.Left = 130; ok.Top = 92; ok.Width = 72; ok.Height = 26;
+                    ok.DialogResult = System.Windows.Forms.DialogResult.OK;
+                    System.Windows.Forms.Button cancel = new System.Windows.Forms.Button();
+                    cancel.Text = "取消"; cancel.Left = 210; cancel.Top = 92; cancel.Width = 72; cancel.Height = 26;
+                    cancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
+                    f.AcceptButton = ok; f.CancelButton = cancel;
+                    f.Controls.Add(ok); f.Controls.Add(cancel);
+
+                    if (f.ShowDialog() != System.Windows.Forms.DialogResult.OK) { return; }
+                    for (int i = 0; i < 4; i++)
+                    {
+                        if (rbs[i].Checked) { ppt.HandleToggle(tags[i], true); Log("OnParaDialogEx: " + tags[i]); break; }
+                    }
+                    try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }
+                }
+            }
+            catch (Exception ex) { Log("OnParaDialogEx failed: " + ex.Message); }
         }
 
         // ================= 字体颜色色板（12 色） =================
