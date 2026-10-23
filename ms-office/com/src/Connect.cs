@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 19:47 caption-match";
+        internal const string BuildTag = "2026-10-23 19:50 exec-anyway";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -833,14 +833,17 @@ namespace CustomToolbar2
                             catch { }
                         }
                         if (!match) { continue; }
+                        // ⚠️ 不要用 Enabled 当门槛：没选中文本框时「字体」菜单项是灰的，
+                        //    那样会静默跳过、最后报"没找到"（这轮就是这么卡的）。
+                        //    匹配到就试执行，成败都记下来。
+                        bool en = false;
+                        try { en = ctl.Enabled; } catch { }
+                        Log("legacy 命中: " + bar.Name + " / " + ctl.Caption + " enabled=" + en);
                         try
                         {
-                            if (ctl.Enabled)
-                            {
-                                ctl.Execute();
-                                Log("已执行 legacy 命令: " + bar.Name + " / " + ctl.Caption);
-                                return true;
-                            }
+                            ctl.Execute();
+                            Log("已执行 legacy 命令: " + bar.Name + " / " + ctl.Caption);
+                            return true;
                         }
                         catch (Exception ex) { Log("legacy execute 失败: " + ex.Message); }
                     }
