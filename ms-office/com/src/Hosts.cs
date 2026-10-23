@@ -8,7 +8,7 @@ using Excel = Microsoft.Office.Interop.Excel;
 using Word = Microsoft.Office.Interop.Word;
 using Ppt = Microsoft.Office.Interop.PowerPoint;
 
-namespace ClassicToolbar
+namespace CustomToolbar2
 {
     internal enum HostKind { None, Word, Excel, PowerPoint }
 
@@ -536,6 +536,65 @@ namespace ClassicToolbar
                 return tr != null && Rmb.TryParse(tr.Text, out value);
             }
             catch { return false; }
+        }
+
+
+        // WPS 演示只支持一部分 mso 命令：Bold / Italic / Underline 能用，
+        // Align* / Superscript / Subscript / FontColorPicker **都不认**
+        // （实测 GetEnabledMso 抛「值不在预期的范围内」、ExecuteMso 抛 E_FAIL）。
+        // 这几个改走 COM；返回 true 表示已处理，调用方不再回退到 mso。
+        public bool HandleToggle(string tag, bool pressed)
+        {
+            try
+            {
+                var tr = SelTextRange();
+                if (tr == null) { return true; }   // 没选中文本框时也算已处理，避免回退报错
+                switch (tag)
+                {
+                    case "AlignLeft":    tr.ParagraphFormat.Alignment = Ppt.PpParagraphAlignment.ppAlignLeft; return true;
+                    case "AlignCenter":  tr.ParagraphFormat.Alignment = Ppt.PpParagraphAlignment.ppAlignCenter; return true;
+                    case "AlignRight":   tr.ParagraphFormat.Alignment = Ppt.PpParagraphAlignment.ppAlignRight; return true;
+                    case "AlignJustify": tr.ParagraphFormat.Alignment = Ppt.PpParagraphAlignment.ppAlignJustify; return true;
+                    case "Superscript":  tr.Font.Superscript = pressed ? Office.MsoTriState.msoTrue : Office.MsoTriState.msoFalse; return true;
+                    case "Subscript":    tr.Font.Subscript   = pressed ? Office.MsoTriState.msoTrue : Office.MsoTriState.msoFalse; return true;
+                }
+            }
+            catch (Exception ex) { Connect.Log("PptHost.HandleToggle(" + tag + ") failed: " + ex.Message); return true; }
+            return false;
+        }
+
+        // 返回 null = 这个 tag 不归我管（调用方回退到 mso 的 GetPressedMso）
+        public bool? GetTogglePressed(string tag)
+        {
+            try
+            {
+                var tr = SelTextRange();
+                if (tr == null) { return null; }
+                switch (tag)
+                {
+                    case "AlignLeft":    return tr.ParagraphFormat.Alignment == Ppt.PpParagraphAlignment.ppAlignLeft;
+                    case "AlignCenter":  return tr.ParagraphFormat.Alignment == Ppt.PpParagraphAlignment.ppAlignCenter;
+                    case "AlignRight":   return tr.ParagraphFormat.Alignment == Ppt.PpParagraphAlignment.ppAlignRight;
+                    case "AlignJustify": return tr.ParagraphFormat.Alignment == Ppt.PpParagraphAlignment.ppAlignJustify;
+                    case "Superscript":  return tr.Font.Superscript == Office.MsoTriState.msoTrue;
+                    case "Subscript":    return tr.Font.Subscript == Office.MsoTriState.msoTrue;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        // 字体颜色（色板用）
+        public bool SetFontColorRgb(int rgb)
+        {
+            try
+            {
+                var tr = SelTextRange();
+                if (tr == null) { Fail("请先选中文本框里的文字。"); return false; }
+                tr.Font.Color.RGB = rgb;
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("PptHost.SetFontColorRgb failed: " + ex.Message); return false; }
         }
 
         public override void AppendCapitalAmount(string text)

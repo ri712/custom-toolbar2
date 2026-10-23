@@ -26,7 +26,7 @@ using Ppt = Microsoft.Office.Interop.PowerPoint;
 [assembly: AssemblyTitle("Custom Toolbar for Microsoft Office")]
 [assembly: AssemblyDescription("自定义工具栏2 —— COM 加载项（Word / Excel / PowerPoint）")]
 
-namespace ClassicToolbar
+namespace CustomToolbar2
 {
     [ComVisible(true)]
     [Guid("7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70")]
@@ -164,13 +164,13 @@ namespace ClassicToolbar
 
         public string GetCustomUI(string RibbonID)
         {
-            string res = "ClassicToolbar.ribbon.word.xml";
+            string res = "CustomToolbar2.ribbon.word.xml";
             string host = "word";
             string id = RibbonID == null ? "" : RibbonID;
-            if (id.IndexOf("Excel", StringComparison.OrdinalIgnoreCase) >= 0) { res = "ClassicToolbar.ribbon.excel.xml"; host = "excel"; }
-            else if (id.IndexOf("PowerPoint", StringComparison.OrdinalIgnoreCase) >= 0) { res = "ClassicToolbar.ribbon.ppt.xml"; host = "ppt"; }
+            if (id.IndexOf("Excel", StringComparison.OrdinalIgnoreCase) >= 0) { res = "CustomToolbar2.ribbon.excel.xml"; host = "excel"; }
+            else if (id.IndexOf("PowerPoint", StringComparison.OrdinalIgnoreCase) >= 0) { res = "CustomToolbar2.ribbon.ppt.xml"; host = "ppt"; }
 
-            // ⚠️ 优先读**外部 XML 文件**：%APPDATA%\ClassicToolbar\ribbon\<host>.xml
+            // ⚠️ 优先读**外部 XML 文件**：%APPDATA%\CustomToolbar2\ribbon\<host>.xml
             //
             //    为什么：ribbon 是内嵌资源，改一次就得重新编译 DLL —— 而编译又要求
             //    关掉宿主（DLL 被映射着，Copy-Item 会静默失败）。改个按钮宽度要走
@@ -187,7 +187,7 @@ namespace ClassicToolbar
                 string sub = IsWpsHost() ? "ribbon" : "ribbon-office";
                 string dir = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "ClassicToolbar", sub);
+                    "CustomToolbar2", sub);
                 string ext = Path.Combine(dir, host + ".xml");
                 if (File.Exists(ext))
                 {
@@ -310,7 +310,7 @@ namespace ClassicToolbar
 
         // ---------------- 「打开时自动切换选项卡」开关 ----------------
         // 设置存成一个小文件（不用注册表，跟着加载项目录走）：
-        //   %APPDATA%\ClassicToolbar\auto-show-tab.txt   内容 "1"/"0"
+        //   %APPDATA%\CustomToolbar2\auto-show-tab.txt   内容 "1"/"0"
         // 文件不存在时按**开**处理（保持既有行为）。
         // **WPS 与 MS Office 各存各的**（用户要求分别控制）：
         //   auto-show-tab-wps.txt    /  auto-show-tab-office.txt
@@ -320,7 +320,7 @@ namespace ClassicToolbar
         {
             return Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "ClassicToolbar", "auto-show-tab-" + hostKey + ".txt");
+                "CustomToolbar2", "auto-show-tab-" + hostKey + ".txt");
         }
         private bool AutoShowEnabled()
         {
@@ -357,7 +357,7 @@ namespace ClassicToolbar
         }
 
         // 切到本加载项的选项卡。宿主要是不支持，会抛异常 —— 记日志，不打扰用户。
-        private const string OurTabId = "tabClassicToolbar";
+        private const string OurTabId = "tabCustomToolbar2";
         private void ActivateOurTab(string why)
         {
             if (mRibbon == null) { Log("ActivateTab(" + why + "): ribbonUI 为空"); return; }
@@ -739,6 +739,73 @@ namespace ClassicToolbar
             return bmp;
         }
 
+        // ================= 字体颜色色板（12 色） =================
+        // WPS 演示不提供 FontColorPicker，只能自己画色块、直接改 TextRange.Font.Color.RGB。
+        // 取微软 Office「标准色」第一排的常见色，6 列 2 行。
+        private static readonly int[] ColorRgb =
+        {
+            0x000000, 0xC00000, 0xFF0000, 0xFFC000, 0xFFFF00, 0x92D050,
+            0x00B050, 0x00B0F0, 0x0070C0, 0x7030A0, 0xFFFFFF, 0x808080,
+        };
+        private static readonly string[] ColorNames =
+        {
+            "黑", "深红", "红", "橙", "黄", "浅绿",
+            "绿", "浅蓝", "蓝", "紫", "白", "灰",
+        };
+        private static System.Drawing.Bitmap[] sColorIcons;
+
+        private static System.Drawing.Bitmap ColorIcon(int rgb, int size)
+        {
+            System.Drawing.Bitmap bmp = new System.Drawing.Bitmap(size, size);
+            using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                g.Clear(System.Drawing.Color.Transparent);
+                System.Drawing.Rectangle r = new System.Drawing.Rectangle(2, 2, size - 5, size - 5);
+                using (System.Drawing.SolidBrush b = new System.Drawing.SolidBrush(
+                           System.Drawing.Color.FromArgb(255, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF)))
+                using (System.Drawing.Pen pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(140, 140, 140)))
+                {
+                    g.FillRectangle(b, r);
+                    g.DrawRectangle(pen, r);
+                }
+            }
+            return bmp;
+        }
+
+        public int GetColorCount(Office.IRibbonControl control) { return ColorRgb.Length; }
+        public string GetColorItemID(Office.IRibbonControl control, int index)
+        {
+            return (index >= 0 && index < ColorRgb.Length) ? "col" + index : null;
+        }
+        public string GetColorItemLabel(Office.IRibbonControl control, int index)
+        {
+            return (index >= 0 && index < ColorNames.Length) ? ColorNames[index] : null;
+        }
+        public stdole.IPictureDisp GetColorItemImage(Office.IRibbonControl control, int index)
+        {
+            try
+            {
+                if (index < 0 || index >= ColorRgb.Length) { return null; }
+                if (sColorIcons == null) { sColorIcons = new System.Drawing.Bitmap[ColorRgb.Length]; }
+                if (sColorIcons[index] == null) { sColorIcons[index] = ColorIcon(ColorRgb[index], 32); }
+                return PictureConverter.Convert(sColorIcons[index]);
+            }
+            catch (Exception ex) { Log("GetColorItemImage failed: " + ex.Message); return null; }
+        }
+
+        public void OnPickColor(Office.IRibbonControl control, string id, int index)
+        {
+            try
+            {
+                if (mHost == null || index < 0 || index >= ColorRgb.Length) { return; }
+                PptHost ppt = mHost as PptHost;
+                if (ppt != null) { ppt.SetFontColorRgb(ColorRgb[index]); }
+                Log("OnPickColor: " + ColorNames[index] + " = 0x" + ColorRgb[index].ToString("X6"));
+            }
+            catch (Exception ex) { Log("OnPickColor failed: " + ex.Message); }
+        }
+
         public stdole.IPictureDisp GetAlignItemImage(Office.IRibbonControl control, int index)
         {
             try
@@ -885,6 +952,12 @@ namespace ClassicToolbar
         {
             try
             {
+                PptHost ppt = mHost as PptHost;
+                if (ppt != null)
+                {
+                    bool? pv = ppt.GetTogglePressed(control.Tag);
+                    if (pv.HasValue) { return pv.Value; }
+                }
                 if (mHost == null || mHost.Bars == null) { return false; }
                 return Convert.ToBoolean(mHost.Bars.GetPressedMso(control.Tag));
             }
@@ -895,7 +968,11 @@ namespace ClassicToolbar
         {
             try
             {
-                if (mHost != null && mHost.Bars != null)
+                // WPS 演示不支持 Align* / Superscript / Subscript 这几个 mso 命令，
+                // 由宿主自己调 COM 处理（Bold/Italic/Underline 仍走 mso）。
+                PptHost ppt = mHost as PptHost;
+                if (ppt != null && ppt.HandleToggle(control.Tag, pressed)) { }
+                else if (mHost != null && mHost.Bars != null)
                 {
                     if (Convert.ToBoolean(mHost.Bars.GetEnabledMso(control.Tag)))
                     { mHost.Bars.ExecuteMso(control.Tag); }
@@ -935,7 +1012,12 @@ namespace ClassicToolbar
                 {
                     if (!FmtAppliesToHost(i)) { continue; }
                     bool st = false;
-                    try { st = Convert.ToBoolean(mHost.Bars.GetPressedMso(FmtTags[i])); } catch { }
+                    // 演示下 Align*/Superscript/Subscript 的 mso 查询会抛异常，
+                    // 先问宿主；返回 null 才回退到 mso。
+                    PptHost ph = mHost as PptHost;
+                    bool? hv = ph != null ? ph.GetTogglePressed(FmtTags[i]) : null;
+                    if (hv.HasValue) { st = hv.Value; }
+                    else { try { st = Convert.ToBoolean(mHost.Bars.GetPressedMso(FmtTags[i])); } catch { } }
                     if (!mFmtSeen || st != mFmtState[i])
                     {
                         mFmtState[i] = st;
@@ -1210,7 +1292,7 @@ namespace ClassicToolbar
         {
             try
             {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClassicToolbar");
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CustomToolbar2");
                 Directory.CreateDirectory(dir);
                 File.AppendAllText(Path.Combine(dir, "com-addin.log"),
                     DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg + Environment.NewLine);
