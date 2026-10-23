@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 19:57 fixed-label";
+        internal const string BuildTag = "2026-10-23 20:00 dyn-size";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -532,10 +532,37 @@ namespace CustomToolbar2
                 : pt.ToString("0.#");
             return s;
         }
-        public int GetSizeCount(Office.IRibbonControl c) { return SizeCount(); }
+        // 当前字号如果不在标准列表里（如 60pt），下拉框会因为"没有匹配项"显示空白。
+        // 这里把它动态追加到列表末尾（索引 = SizeCount()），让下拉框能显示当前值。
+        private static bool InSizeList(double pt)
+        {
+            for (int i = 0; i < SizeCount(); i++)
+            {
+                if (Math.Abs(SizeAt(i) - pt) < 0.01) { return true; }
+            }
+            return false;
+        }
+
+        private double CustomSize()
+        {
+            double cur = CurSize();
+            if (cur > 0 && !InSizeList(cur)) { return cur; }
+            return 0;
+        }
+
+        public int GetSizeCount(Office.IRibbonControl c)
+        {
+            return SizeCount() + (CustomSize() > 0 ? 1 : 0);
+        }
         public string GetSizeItemLabel(Office.IRibbonControl c, int index)
         {
-            return (index >= 0 && index < SizeCount()) ? SizeText(index) : "";
+            if (index < 0) { return ""; }
+            if (index >= SizeCount())
+            {
+                double cs = CustomSize();
+                return cs > 0 ? FormatSizeText(cs) : "";
+            }
+            return SizeText(index);
         }
         public int GetSizeSelectedIndex(Office.IRibbonControl c)
         {
@@ -547,6 +574,8 @@ namespace CustomToolbar2
                 {
                     if (Math.Abs(SizeAt(i) - cur) < 0.01) { return i; }
                 }
+                // 不在标准列表里 → 指向末尾那个动态项
+                return SizeCount();
             }
             catch { }
             return -1;
