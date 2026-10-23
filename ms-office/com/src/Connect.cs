@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 21:18 nudge-ui";
+        internal const string BuildTag = "2026-10-23 21:22 clean";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -466,8 +466,6 @@ namespace CustomToolbar2
             try
             {
                 string cur = CurFont();
-                // 诊断：宿主每次重新求值都会走到这里 —— 用它判断 WPS 有没有响应 Invalidate
-                Log("GetFontSelectedIndex 被调用，cur=[" + cur + "]");
                 if (string.IsNullOrEmpty(cur)) { return -1; }
                 var L = FontList();
                 for (int i = 0; i < L.Length; i++)
@@ -573,7 +571,6 @@ namespace CustomToolbar2
             try
             {
                 double cur = CurSize();
-                Log("GetSizeSelectedIndex 被调用，cur=" + cur);
                 if (cur <= 0) { return -1; }
                 for (int i = 0; i < SizeCount(); i++)
                 {
@@ -843,8 +840,6 @@ namespace CustomToolbar2
                 if (!string.IsNullOrEmpty(f)) { result = "字体：" + f; }
             }
             catch { }
-            // 诊断：如果点一次只出现一次、值变了不出现，说明 Invalidate 没让 WPS 重新求值
-            Log("GetFontButtonLabel -> " + result);
             return result;
         }
 
@@ -857,7 +852,6 @@ namespace CustomToolbar2
                 if (sz > 0) { result = "字号：" + FormatSizeText(sz); }
             }
             catch { }
-            Log("GetSizeButtonLabel -> " + result);
             return result;
         }
 
@@ -1118,13 +1112,6 @@ namespace CustomToolbar2
                                 try { cap = ctl.Caption; } catch { }
                                 if (!string.IsNullOrEmpty(cap) && (cap.Contains("字体") || cap.Contains("段落") || cap.Contains("字符")))
                                 { Log("    [hit] " + bar.Name + " / id=" + ctl.Id + " / caption=" + cap); }
-                                // 字体下拉框在 CommandBars 里可能是 ComboBox 类型，单独记
-                                try
-                                {
-                                    if ((int)ctl.Type == 4)   // msoControlComboBox
-                                    { Log("    [combo] " + bar.Name + " / id=" + ctl.Id + " / caption=" + cap); }
-                                }
-                                catch { }
                             }
                             catch { }
                         }
@@ -1140,7 +1127,6 @@ namespace CustomToolbar2
             try
             {
                 if (mHost == null) { return; }
-                DumpCommandBarsOnce();   // 诊断：找字体下拉框在 CommandBars 里的形态
                 // 1) 先试 legacy 命令 id（WPS 演示的字体对话框走这条路能找到）
                 bool hasTarget = false;
                 try { hasTarget = mHost.GetFontName() != null || mHost.GetFontSize() > 0; } catch { }
