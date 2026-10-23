@@ -492,9 +492,36 @@ namespace CustomToolbar2
         public override string AppVersion { get { try { return Convert.ToString(app.Version); } catch { return ""; } } }
 
         // 演示里字体挂在 TextRange 上；只选中形状（没进文本）时取不到，抛异常由上层兜住。
+        // 取"当前可作用的文本范围"。
+        // ⚠️ 演示里点一下文本框选中的是**形状**（ppSelectionShapes），
+        //    这时 Selection.TextRange 会抛异常 → 字体字号读成空，
+        //    必须再点一下进入文本编辑（ppSelectionText）才有值。
+        //    这就是"同一位置要点两次才刷新"的原因。
+        //    选中形状时改为读它的文本框，点一次就能取到。
         private Ppt.TextRange SelTextRange()
         {
-            try { return app.ActiveWindow.Selection.TextRange; } catch { return null; }
+            try
+            {
+                var sel = app.ActiveWindow.Selection;
+                if (sel == null) { return null; }
+
+                if (sel.Type == Ppt.PpSelectionType.ppSelectionText)
+                {
+                    return sel.TextRange;
+                }
+
+                if (sel.Type == Ppt.PpSelectionType.ppSelectionShapes)
+                {
+                    var shape = sel.ShapeRange[1];
+                    if (shape.HasTextFrame == Office.MsoTriState.msoTrue)
+                    {
+                        return shape.TextFrame.TextRange;
+                    }
+                }
+
+                return null;
+            }
+            catch { return null; }
         }
         public override string GetFontName()
         {
