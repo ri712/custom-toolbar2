@@ -780,11 +780,83 @@ namespace CustomToolbar2
             return l;
         }
 
+        // WPS 演示**有**自己的字体对话框（截图确认过），只是命令名不叫标准的 FontDialog。
+        // 这里先探测宿主能用的命令，能用就直接调原生对话框；都不行才退回自绘简版。
+        private static readonly string[] FontDlgIds =
+        {
+            "FontDialog", "FontDialogEx", "FormatFont", "Font", "FontProps", "FontPicker",
+            "ShowFontDialog", "CharacterDialog", "FormatCharacter",
+        };
+        private static bool sFontDlgProbed;
+        private static string sFontDlgId;
+
+        private bool TryHostDialog(string[] ids, string what)
+        {
+            if (mHost == null || mHost.Bars == null) { return false; }
+            foreach (string id in ids)
+            {
+                bool en = false;
+                try { en = Convert.ToBoolean(mHost.Bars.GetEnabledMso(id)); }
+                catch (Exception ex) { Log(what + " probe " + id + " → 异常: " + ex.Message); continue; }
+                Log(what + " probe " + id + " → enabled=" + en);
+                if (en)
+                {
+                    try
+                    {
+                        mHost.Bars.ExecuteMso(id);
+                        Log(what + " 使用原生命令: " + id);
+                        return true;
+                    }
+                    catch (Exception ex) { Log(what + " execute " + id + " 失败: " + ex.Message); }
+                }
+            }
+            return false;
+        }
+
+        // 把 CommandBars 里的控件倒进日志，用于找宿主的真实命令名（只做一次）
+        private void DumpCommandBarsOnce()
+        {
+            if (sFontDlgProbed) { return; }
+            sFontDlgProbed = true;
+            try
+            {
+                var bars = mHost == null ? null : mHost.Bars;
+                if (bars == null) { return; }
+                Log("CommandBars 数量: " + bars.Count);
+                for (int i = 1; i <= bars.Count && i <= 60; i++)
+                {
+                    try
+                    {
+                        var bar = bars[i];
+                        Log("  [bar] " + bar.Name + "  (controls=" + bar.Controls.Count + ")");
+                        for (int j = 1; j <= bar.Controls.Count && j <= 40; j++)
+                        {
+                            try
+                            {
+                                var ctl = bar.Controls[j];
+                                string cap = "";
+                                try { cap = ctl.Caption; } catch { }
+                                if (!string.IsNullOrEmpty(cap) && (cap.Contains("字体") || cap.Contains("段落") || cap.Contains("字符")))
+                                { Log("    [hit] " + bar.Name + " / id=" + ctl.Id + " / caption=" + cap); }
+                            }
+                            catch { }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception ex) { Log("DumpCommandBarsOnce failed: " + ex.Message); }
+        }
+
         public void OnFontDialogEx(Office.IRibbonControl c)
         {
             try
             {
                 if (mHost == null) { return; }
+                // 1) 先试宿主的原生字体对话框
+                if (TryHostDialog(FontDlgIds, "字体对话框")) { return; }
+                // 2) 退路：自绘简版
+                DumpCommandBarsOnce();
                 using (System.Windows.Forms.Form f = new System.Windows.Forms.Form())
                 {
                     f.Text = "字体设置";
@@ -879,6 +951,8 @@ namespace CustomToolbar2
             {
                 PptHost ppt = mHost as PptHost;
                 if (ppt == null) { return; }
+                string[] paraIds = { "ParagraphDialog", "FormatParagraph", "Paragraph", "ParagraphProps", "ParagraphDialogEx" };
+                if (TryHostDialog(paraIds, "段落对话框")) { return; }
                 using (System.Windows.Forms.Form f = new System.Windows.Forms.Form())
                 {
                     f.Text = "段落设置";
