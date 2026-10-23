@@ -680,7 +680,21 @@ namespace CustomToolbar2
         {
             // 只挂 WindowSelectionChange：VBA 版实测 PPT 同时声明
             // WindowSelectionChange + WindowActivate 会让工程编译失败。
-            try { app.WindowSelectionChange += (sel) => cb(); } catch { }
+            // ⚠️ 不再静默 catch —— 演示这边一直靠 150ms 轮询刷新，
+            //    真正原因可能就是这个事件压根没挂上/没触发，必须查清。
+            try
+            {
+                app.WindowSelectionChange += (sel) =>
+                {
+                    Connect.Log("事件: Ppt WindowSelectionChange 触发");
+                    cb();
+                };
+                Connect.Log("HookEvents(Ppt): WindowSelectionChange 挂载成功");
+            }
+            catch (Exception ex)
+            {
+                Connect.Log("HookEvents(Ppt): WindowSelectionChange 挂载失败: " + ex.Message);
+            }
         }
     }
 }

@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 20:22 debounce-stable";
+        internal const string BuildTag = "2026-10-23 20:42 font-size-buttons";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -466,6 +466,8 @@ namespace CustomToolbar2
             try
             {
                 string cur = CurFont();
+                // 诊断：宿主每次重新求值都会走到这里 —— 用它判断 WPS 有没有响应 Invalidate
+                Log("GetFontSelectedIndex 被调用，cur=[" + cur + "]");
                 if (string.IsNullOrEmpty(cur)) { return -1; }
                 var L = FontList();
                 for (int i = 0; i < L.Length; i++)
@@ -571,6 +573,7 @@ namespace CustomToolbar2
             try
             {
                 double cur = CurSize();
+                Log("GetSizeSelectedIndex 被调用，cur=" + cur);
                 if (cur <= 0) { return -1; }
                 for (int i = 0; i < SizeCount(); i++)
                 {
@@ -793,6 +796,150 @@ namespace CustomToolbar2
                 brush.Dispose(); border.Dispose();
             }
             return bmp;
+        }
+
+        // ================= 字体/字号按钮（WPS 演示，2026-10-23） =================
+        // 演示的 <dropDown> 不响应 Invalidate，选中项永远停在旧值。
+        // 改成按钮：getLabel 每次刷新都重新求值 → 显示即时可靠；点击弹列表选择。
+        public string GetFontButtonLabel(Office.IRibbonControl c)
+        {
+            try
+            {
+                string f = CurFont();
+                if (!string.IsNullOrEmpty(f)) { return "字体：" + f; }
+            }
+            catch { }
+            return "字体";
+        }
+
+        public string GetSizeButtonLabel(Office.IRibbonControl c)
+        {
+            try
+            {
+                double sz = CurSize();
+                if (sz > 0) { return "字号：" + FormatSizeText(sz); }
+            }
+            catch { }
+            return "字号";
+        }
+
+        public void OnFontButtonClick(Office.IRibbonControl c)
+        {
+            try
+            {
+                if (mHost == null) { return; }
+                string cur = "";
+                try { cur = mHost.GetFontName() ?? ""; } catch { }
+                string[] fonts = FontList();
+
+                using (System.Windows.Forms.Form f = new System.Windows.Forms.Form())
+                {
+                    f.Text = "选择字体";
+                    f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+                    f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+                    f.MaximizeBox = false; f.MinimizeBox = false;
+                    f.ClientSize = new System.Drawing.Size(300, 380);
+
+                    System.Windows.Forms.ListBox lb = new System.Windows.Forms.ListBox();
+                    lb.Left = 12; lb.Top = 12; lb.Width = 276; lb.Height = 300;
+                    lb.Items.AddRange(fonts);
+                    int idx = Array.IndexOf(fonts, cur);
+                    if (idx >= 0) { lb.SelectedIndex = idx; lb.TopIndex = Math.Max(0, idx - 5); }
+                    f.Controls.Add(lb);
+
+                    System.Windows.Forms.Button ok = new System.Windows.Forms.Button();
+                    ok.Text = "确定"; ok.Left = 132; ok.Top = 324; ok.Width = 72; ok.Height = 26;
+                    ok.DialogResult = System.Windows.Forms.DialogResult.OK;
+                    System.Windows.Forms.Button cancel = new System.Windows.Forms.Button();
+                    cancel.Text = "取消"; cancel.Left = 216; cancel.Top = 324; cancel.Width = 72; cancel.Height = 26;
+                    cancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
+                    f.AcceptButton = ok; f.CancelButton = cancel;
+                    f.Controls.Add(ok); f.Controls.Add(cancel);
+                    lb.DoubleClick += (s2, e2) => { f.DialogResult = System.Windows.Forms.DialogResult.OK; f.Close(); };
+
+                    if (f.ShowDialog() != System.Windows.Forms.DialogResult.OK) { return; }
+                    if (lb.SelectedItem == null) { return; }
+                    string pick = lb.SelectedItem.ToString();
+                    mHost.SetFontName(pick);
+                    Log("OnFontButtonClick: " + pick);
+                    mLastFont = null;
+                    try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }
+                }
+            }
+            catch (Exception ex) { Log("OnFontButtonClick failed: " + ex.Message); }
+        }
+
+        public void OnSizeButtonClick(Office.IRibbonControl c)
+        {
+            try
+            {
+                if (mHost == null) { return; }
+                double cur = 0;
+                try { cur = mHost.GetFontSize(); } catch { }
+
+                // 列表 = 标准字号 + 当前值（若不在标准列表里）
+                var names = new System.Collections.Generic.List<string>();
+                var pts = new System.Collections.Generic.List<double>();
+                for (int i = 0; i < SizeCount(); i++) { names.Add(SizeText(i)); pts.Add(SizeAt(i)); }
+                if (cur > 0 && !InSizeList(cur))
+                {
+                    names.Add(FormatSizeText(cur));
+                    pts.Add(cur);
+                }
+
+                using (System.Windows.Forms.Form f = new System.Windows.Forms.Form())
+                {
+                    f.Text = "选择字号";
+                    f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+                    f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+                    f.MaximizeBox = false; f.MinimizeBox = false;
+                    f.ClientSize = new System.Drawing.Size(240, 360);
+
+                    System.Windows.Forms.ListBox lb = new System.Windows.Forms.ListBox();
+                    lb.Left = 12; lb.Top = 12; lb.Width = 216; lb.Height = 280;
+                    lb.Items.AddRange(names.ToArray());
+                    int idx = pts.FindIndex(v => Math.Abs(v - cur) < 0.01);
+                    if (idx >= 0) { lb.SelectedIndex = idx; lb.TopIndex = Math.Max(0, idx - 5); }
+                    f.Controls.Add(lb);
+
+                    // 也允许直接输入
+                    System.Windows.Forms.TextBox tb = new System.Windows.Forms.TextBox();
+                    tb.Left = 12; tb.Top = 300; tb.Width = 100;
+                    tb.Text = cur > 0 ? FormatSizeText(cur) : "";
+                    f.Controls.Add(tb);
+                    f.Controls.Add(Dlbl("磅值", 120, 300));
+
+                    System.Windows.Forms.Button ok = new System.Windows.Forms.Button();
+                    ok.Text = "确定"; ok.Left = 72; ok.Top = 328; ok.Width = 72; ok.Height = 26;
+                    ok.DialogResult = System.Windows.Forms.DialogResult.OK;
+                    System.Windows.Forms.Button cancel = new System.Windows.Forms.Button();
+                    cancel.Text = "取消"; cancel.Left = 156; cancel.Top = 328; cancel.Width = 72; cancel.Height = 26;
+                    cancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
+                    f.AcceptButton = ok; f.CancelButton = cancel;
+                    f.Controls.Add(ok); f.Controls.Add(cancel);
+                    lb.DoubleClick += (s2, e2) => { f.DialogResult = System.Windows.Forms.DialogResult.OK; f.Close(); };
+
+                    if (f.ShowDialog() != System.Windows.Forms.DialogResult.OK) { return; }
+
+                    // 优先用输入框的磅值，其次用列表选中项
+                    double pt;
+                    if (double.TryParse(tb.Text, out pt) && pt > 0)
+                    {
+                        mHost.SetFontSize(pt);
+                        Log("OnSizeButtonClick: " + pt + "pt");
+                    }
+                    else if (lb.SelectedIndex >= 0 && lb.SelectedIndex < pts.Count)
+                    {
+                        mHost.SetFontSize(pts[lb.SelectedIndex]);
+                        Log("OnSizeButtonClick: " + names[lb.SelectedIndex] + " -> " + pts[lb.SelectedIndex] + "pt");
+                    }
+                    else { return; }
+
+                    mLastSize = -1;
+                    try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }
+                }
+            }
+            catch (Exception ex) { Log("OnSizeButtonClick failed: " + ex.Message); }
         }
 
         // ================= 简版「字体设置 / 段落设置」对话框 =================
