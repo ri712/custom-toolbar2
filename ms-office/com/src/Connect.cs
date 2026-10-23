@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 20:15 shape-text";
+        internal const string BuildTag = "2026-10-23 20:18 deferred-invalidate";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -1415,7 +1415,9 @@ namespace CustomToolbar2
                         mLastFont = fn;
                         Log("font -> [" + fn + "]");
                         try { mRibbon.InvalidateControl("fontBox"); } catch { }
-                        try { mRibbon.Invalidate(); } catch { }
+                        // 立即 Invalidate 太早：宿主选区还没稳定，下拉框会缓存旧值 ——
+                        // 表现为「同一位置要点两次才刷新」。延后 80ms 再整体刷一次。
+                        Defer.Run(() => { try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { } }, 80);
                     }
                     double fs = CurSize();
                     if (fs != mLastSize)
@@ -1423,7 +1425,9 @@ namespace CustomToolbar2
                         mLastSize = fs;
                         Log("size -> [" + fs + "]");
                         try { mRibbon.InvalidateControl("sizeBox"); } catch { }
-                        try { mRibbon.Invalidate(); } catch { }
+                        // 立即 Invalidate 太早：宿主选区还没稳定，下拉框会缓存旧值 ——
+                        // 表现为「同一位置要点两次才刷新」。延后 80ms 再整体刷一次。
+                        Defer.Run(() => { try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { } }, 80);
                     }
                 }
                 RearmPainterIfSticky();
