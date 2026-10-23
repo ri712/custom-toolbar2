@@ -121,11 +121,17 @@ foreach ($app in @('Word', 'Excel', 'PowerPoint')) {
 foreach ($comp in @('WPS', 'ET', 'WPP')) {
     $kw = 'HKCU:\Software\Kingsoft\Office\' + $comp + '\AddinsWL'
     if (Test-Path $kw) {
-        try { Remove-ItemProperty -Path $kw -Name $oldProgId -Force; L ('已移除旧 WPS 白名单：' + $comp) } catch { }
-$koc = 'HKCU:\Software\Classes\' + $oldProgId
-if (Test-Path $koc) { try { Remove-Item $koc -Recurse -Force; L '已移除旧 ProgID 类键' } catch { } }
+        # 先确认属性存在再删：Remove-ItemProperty 对「属性不存在」抛的是
+        # 非终止性错误，try/catch 拦不住，全新安装的机器会刷三行红字。
+        $exists = Get-ItemProperty -Path $kw -Name $oldProgId -ErrorAction SilentlyContinue
+        if ($exists) {
+            try { Remove-ItemProperty -Path $kw -Name $oldProgId -Force -ErrorAction Stop; L ('已移除旧 WPS 白名单：' + $comp) } catch { }
+        }
     }
 }
+
+   $koc = 'HKCU:\Software\Classes\' + $oldProgId
+   if (Test-Path $koc) { try { Remove-Item $koc -Recurse -Force; L '已移除旧 ProgID 类键' } catch { } }
 
 # ---------- 2) 注册 COM 类 ----------
 $codeBase = 'file:///' + ($depDll -replace '\\', '/')
