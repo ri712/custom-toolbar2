@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 19:53 select-first";
+        internal const string BuildTag = "2026-10-23 19:57 fixed-label";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -448,14 +448,9 @@ namespace CustomToolbar2
         // 标签固定显示「字体」——当前值由下拉框自己显示（getSelectedItemIndex）。
         // 用户明确要求左边是固定词，不是一个会变的字体名。
         // 同字号：标签带当前字体名，否则 WPS 演示里下拉框不刷新。
+        // 同字号：固定显示「字体」，当前字体由下拉框显示。
         public string GetFontLabel(Office.IRibbonControl c)
         {
-            try
-            {
-                string cur = CurFont();
-                if (!string.IsNullOrEmpty(cur)) { return cur; }
-            }
-            catch { }
             return "字体";
         }
         public int GetFontCount(Office.IRibbonControl c) { return FontList().Length; }
@@ -523,14 +518,11 @@ namespace CustomToolbar2
         // WPS 演示的 <dropDown> 收到 Invalidate 后**不重新查询选中项**（Office 会），
         // 所以下拉框里显示的永远是旧值。唯一可靠的刷新途径是让**标签**带当前值——
         // 标签在每次 InvalidateControl 时都会重新求值。
+        // 标签固定显示「字号」——当前值由下拉框自己显示（getSelectedItemIndex）。
+        // 之前试过标签带值，但和下拉框重复了；现在凭 Invalidate() 下拉框已能正常刷新，
+        // 所以回到固定标签，界面更干净。
         public string GetSizeLabel(Office.IRibbonControl c)
         {
-            try
-            {
-                double cur = CurSize();
-                if (cur > 0) { return FormatSizeText(cur); }
-            }
-            catch { }
             return "字号";
         }
         private static string FormatSizeText(double pt)
