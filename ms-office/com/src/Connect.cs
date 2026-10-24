@@ -1696,26 +1696,26 @@ namespace CustomToolbar2
                     f.MaximizeBox = false; f.MinimizeBox = false;
                     // ⚠️ 尺寸留足余量：宿主/系统字体或 DPI 缩放会让控件比预设更宽，
                     //    之前 380x170 出现过「说明被截断、项目地址被压成"项目地"」。
-                    f.ClientSize = new System.Drawing.Size(480, 200);
+                    f.ClientSize = new System.Drawing.Size(480, 230);
 
                     System.Windows.Forms.Label lblName = new System.Windows.Forms.Label();
                     lblName.Text = "自定义工具栏2";
                     lblName.Font = new System.Drawing.Font(lblName.Font.FontFamily, 12f, System.Drawing.FontStyle.Bold);
-                    lblName.Left = 20; lblName.Top = 16; lblName.Width = 440; lblName.Height = 28;
+                    lblName.Left = 20; lblName.Top = 24; lblName.Width = 440; lblName.Height = 28;
                     lblName.AutoSize = false;
                     f.Controls.Add(lblName);
 
                     // 说明分成两行，避免在窄窗口或缩放下被截断
                     System.Windows.Forms.Label lblDesc = new System.Windows.Forms.Label();
                     lblDesc.Text = "为 Word / Excel / PowerPoint\r\n提供经典菜单工具栏";
-                    lblDesc.Left = 20; lblDesc.Top = 48; lblDesc.Width = 440; lblDesc.Height = 36;
+                    lblDesc.Left = 20; lblDesc.Top = 58; lblDesc.Width = 440; lblDesc.Height = 36;
                     lblDesc.AutoSize = false;
                     lblDesc.ForeColor = System.Drawing.SystemColors.GrayText;
                     f.Controls.Add(lblDesc);
 
                     System.Windows.Forms.Label lblVer = new System.Windows.Forms.Label();
                     lblVer.Text = "版本：" + (string.IsNullOrEmpty(ver) ? "未知" : ver);
-                    lblVer.Left = 20; lblVer.Top = 92; lblVer.Width = 440; lblVer.Height = 20;
+                    lblVer.Left = 20; lblVer.Top = 104; lblVer.Width = 440; lblVer.Height = 20;
                     lblVer.AutoSize = false;
                     f.Controls.Add(lblVer);
 
@@ -1723,7 +1723,7 @@ namespace CustomToolbar2
                     // 在宿主的系统字体下「：」被截掉（中文字符比估算的宽）。
                     System.Windows.Forms.Label lblUrlCap = new System.Windows.Forms.Label();
                     lblUrlCap.Text = "项目地址：";
-                    lblUrlCap.Left = 20; lblUrlCap.Top = 118;
+                    lblUrlCap.Left = 20; lblUrlCap.Top = 132;
                     lblUrlCap.AutoSize = true;
                     f.Controls.Add(lblUrlCap);
 
@@ -1731,7 +1731,7 @@ namespace CustomToolbar2
                     // 左边界跟着标签的实际右边界走，不写死坐标。
                     System.Windows.Forms.LinkLabel lnk = new System.Windows.Forms.LinkLabel();
                     lnk.Text = "gitee.com/ri712/custom-toolbar2";
-                    lnk.Left = lblUrlCap.Right + 6; lnk.Top = 118; lnk.Width = 340; lnk.Height = 20;
+                    lnk.Left = lblUrlCap.Right + 6; lnk.Top = 132; lnk.Width = 340; lnk.Height = 20;
                     lnk.AutoSize = false;
                     lnk.LinkClicked += (s2, e2) =>
                     {
@@ -1741,7 +1741,7 @@ namespace CustomToolbar2
                     f.Controls.Add(lnk);
 
                     System.Windows.Forms.Button ok = new System.Windows.Forms.Button();
-                    ok.Text = "确定"; ok.Left = 388; ok.Top = 158; ok.Width = 72; ok.Height = 26;
+                    ok.Text = "确定"; ok.Left = 388; ok.Top = 180; ok.Width = 72; ok.Height = 26;
                     ok.DialogResult = System.Windows.Forms.DialogResult.OK;
                     f.AcceptButton = ok; f.CancelButton = ok;
                     f.Controls.Add(ok);
