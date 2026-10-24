@@ -19,7 +19,7 @@
                  就是"文件 → 打印"那一页；FilePrintMenu「预览和打印」是另一个等价入口）。
                FilePrint* 那些会**立即打印**的（FilePrintDefault/FilePrintQuick）别碰。
                探测记录 com\_printprobe.log，点击实测 com\_printbtn2.ps1。 -->
-          <button id="cmdPrintPreviewAndPrint" label="打印/预览" onAction="OnMso" tag="PrintPreviewAndPrint"/>
+          <button id="cmdPrintPreviewAndPrint" label="打印/预览" onAction="OnPrintPreview"/>
           <!-- 页面设置（2026-10-13 应要求加入）：原生"页面设置..."对话框。
                label 覆盖掉原生带省略号的名字，与 Excel/PPT 两个宿主保持一致。 -->
           <button id="cmdPageSetupDialog" label="页面设置" onAction="OnMso" tag="PageSetupDialog"/>

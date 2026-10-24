@@ -39,7 +39,7 @@ namespace CustomToolbar2
         // ---------------------------------------------------------------- 状态
         // 每次编译改这个标记 —— 用来判断宿主跑的到底是哪一版 DLL。
         // 教训：DLL 文件换了但宿主进程还映射着旧 DLL，会被误判成"改了没生效"。
-        internal const string BuildTag = "2026-10-23 21:22 clean";
+        internal const string BuildTag = "2026-10-24 15:28 print-preview";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
 
@@ -1672,6 +1672,22 @@ namespace CustomToolbar2
         public void OnInsertRC(Office.IRibbonControl control)
         {
             if (mHost != null) { mHost.InsertRowsOrColumns(control.Tag); }
+        }
+
+        // 打印预览（2026-10-24）：WPS 文字不认 mso 的 PrintPreviewAndPrint，
+        // 先让宿主自己用 COM 打开；宿主没实现（返回 false）才回退到 mso。
+        public void OnPrintPreview(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost != null && mHost.ShowPrintPreview()) { return; }
+                if (mHost != null && mHost.Bars != null)
+                {
+                    try { mHost.Bars.ExecuteMso("PrintPreviewAndPrint"); }
+                    catch (Exception ex) { Log("OnPrintPreview mso 回退失败: " + ex.Message); }
+                }
+            }
+            catch (Exception ex) { Log("OnPrintPreview failed: " + ex.Message); }
         }
 
         // 页面设置（Excel 无 idMso，走内置对话框；Word/PPT 直接由 idMso 打开，用不到这里）

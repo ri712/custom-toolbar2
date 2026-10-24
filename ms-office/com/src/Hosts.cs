@@ -50,6 +50,9 @@ namespace CustomToolbar2
         public virtual void TogglePageBreak() { }
         public virtual void InsertRowsOrColumns(string tag) { }
         public virtual void ShowPageSetup() { }
+        // 打印预览：WPS 文字不认 mso 的 PrintPreviewAndPrint，需要走 COM；
+        // 返回 false 表示本宿主没实现，调用方回退到 mso。
+        public virtual bool ShowPrintPreview() { return false; }
 
         protected static void Fail(string msg)
         {
@@ -420,6 +423,23 @@ namespace CustomToolbar2
                 }
                 catch (Exception ex) { Connect.Log("AppendCapitalAmount(word) failed: " + ex.Message); }
             }, 220);
+        }
+
+        // 打印预览（WPS 文字）：mso 的 PrintPreviewAndPrint 不认识，
+        // 用 Word VBA 的 ActiveDocument.PrintPreview 进入预览。
+        public override bool ShowPrintPreview()
+        {
+            try
+            {
+                app.ActiveDocument.PrintPreview();
+                Connect.Log("ShowPrintPreview(word) ok");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Connect.Log("ShowPrintPreview(word) failed: " + ex.Message);
+                return false;
+            }
         }
 
         public override void InsertSymbol(string s)
