@@ -124,7 +124,7 @@
         <group id="grpAutoShow" label="设置">
           <toggleButton id="cmdAutoShowTab" label="自动切换"
                         getPressed="GetAutoShowPressed" onAction="OnToggleAutoShow"/>
-                      <button id="cmdAbout" label="关于..." sizeString="关于..." onAction="OnAbout"/>
+                      <button id="cmdAbout" label="关于…" onAction="OnAbout"/>
         </group>
 
 
