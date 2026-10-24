@@ -1,4 +1,4 @@
-# 自定义工具栏2（COM 加载项）卸载脚本
+﻿# 自定义工具栏2（COM 加载项）卸载脚本
 # 只删注册项和部署文件；%APPDATA%\ClassicToolbar 下的日志与备份会保留。
 
 $ErrorActionPreference = 'Continue'
