@@ -224,6 +224,30 @@ namespace CustomToolbar2
 
         // Excel 没有"页面设置"的 idMso，用内置对话框（xlDialogPageSetup）。
         // 只弹对话框、不改内容，所以不影响撤销栈。
+        // 打印预览（WPS 表格）：mso 的 FilePrintPreview 在这边不可靠，
+        // 用 Excel VBA 的 ActiveSheet.PrintPreview 进入预览。
+        public override bool ShowPrintPreview()
+        {
+            try
+            {
+                // ActiveSheet 在 PIA 里是 object（可能是 Worksheet 也可能是 Chart），必须强转
+                Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
+                if (ws == null)
+                {
+                    Connect.Log("ShowPrintPreview(excel): ActiveSheet 不是 Worksheet");
+                    return false;
+                }
+                ws.PrintPreview();
+                Connect.Log("ShowPrintPreview(excel) ok");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Connect.Log("ShowPrintPreview(excel) failed: " + ex.Message);
+                return false;
+            }
+        }
+
         public override void ShowPageSetup()
         {
             try
