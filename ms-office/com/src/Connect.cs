@@ -1696,7 +1696,7 @@ namespace CustomToolbar2
                     f.MaximizeBox = false; f.MinimizeBox = false;
                     // ⚠️ 尺寸留足余量：宿主/系统字体或 DPI 缩放会让控件比预设更宽，
                     //    之前 380x170 出现过「说明被截断、项目地址被压成"项目地"」。
-                    f.ClientSize = new System.Drawing.Size(480, 244);
+                    f.ClientSize = new System.Drawing.Size(480, 256);
 
                     System.Windows.Forms.Label lblName = new System.Windows.Forms.Label();
                     lblName.Text = "自定义工具栏2";
@@ -1707,7 +1707,7 @@ namespace CustomToolbar2
 
                     // 说明分成两行，避免在窄窗口或缩放下被截断
                     System.Windows.Forms.Label lblDesc = new System.Windows.Forms.Label();
-                    lblDesc.Text = "为 Word / Excel / PowerPoint\r\n提供经典菜单工具栏";
+                    lblDesc.Text = "为 Microsoft Office 与 WPS Office\r\n提供经典菜单工具栏";
                     lblDesc.Left = 20; lblDesc.Top = 58; lblDesc.Width = 440; lblDesc.Height = 48;
                     lblDesc.AutoSize = false;
                     lblDesc.ForeColor = System.Drawing.SystemColors.GrayText;
@@ -1741,7 +1741,7 @@ namespace CustomToolbar2
                     f.Controls.Add(lnk);
 
                     System.Windows.Forms.Button ok = new System.Windows.Forms.Button();
-                    ok.Text = "确定"; ok.Left = 388; ok.Top = 196; ok.Width = 72; ok.Height = 26;
+                    ok.Text = "确定"; ok.Left = 388; ok.Top = 208; ok.Width = 72; ok.Height = 26;
                     ok.DialogResult = System.Windows.Forms.DialogResult.OK;
                     f.AcceptButton = ok; f.CancelButton = ok;
                     // 默认焦点放在「确定」上：Label 不可 Tab，LinkLabel 可 Tab，
