@@ -1746,9 +1746,11 @@ namespace CustomToolbar2
                     f.AcceptButton = ok; f.CancelButton = ok;
                     // 默认焦点放在「确定」上：Label 不可 Tab，LinkLabel 可 Tab，
                     // 不指定的话焦点会先落到链接上，回车按不到确定。
+                    // ⚠️ 只能用 TabIndex，不能在这里设 ActiveControl ——
+                    //    窗体尚未显示时会抛「无法激活不可见或已禁用的控件」，
+                    //    整个 ShowDialog 都不会执行（表现为"点了没反应"）。
                     ok.TabIndex = 0;
                     lnk.TabIndex = 1;
-                    f.ActiveControl = ok;
                     f.Controls.Add(ok);
 
                     Log("OnAbout: 版本=" + ver);
