@@ -1719,16 +1719,19 @@ namespace CustomToolbar2
                     lblVer.AutoSize = false;
                     f.Controls.Add(lblVer);
 
+                    // 「项目地址：」用 AutoSize 让标签自己撑开 —— 之前写死宽度 88，
+                    // 在宿主的系统字体下「：」被截掉（中文字符比估算的宽）。
                     System.Windows.Forms.Label lblUrlCap = new System.Windows.Forms.Label();
                     lblUrlCap.Text = "项目地址：";
-                    lblUrlCap.Left = 20; lblUrlCap.Top = 118; lblUrlCap.Width = 88; lblUrlCap.Height = 20;
-                    lblUrlCap.AutoSize = false;
+                    lblUrlCap.Left = 20; lblUrlCap.Top = 118;
+                    lblUrlCap.AutoSize = true;
                     f.Controls.Add(lblUrlCap);
 
-                    // 链接显示短地址（去掉 https://），点击仍打开完整地址
+                    // 链接显示短地址（去掉 https://），点击仍打开完整地址。
+                    // 左边界跟着标签的实际右边界走，不写死坐标。
                     System.Windows.Forms.LinkLabel lnk = new System.Windows.Forms.LinkLabel();
                     lnk.Text = "gitee.com/ri712/custom-toolbar2";
-                    lnk.Left = 108; lnk.Top = 118; lnk.Width = 350; lnk.Height = 20;
+                    lnk.Left = lblUrlCap.Right + 6; lnk.Top = 118; lnk.Width = 340; lnk.Height = 20;
                     lnk.AutoSize = false;
                     lnk.LinkClicked += (s2, e2) =>
                     {
