@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- 自定义工具栏2 for Microsoft Office —— Word 版
+     除「符号栏」与「分页预览」外，一律用 idMso 引用原生命令：
+     原生撤销、原生按下态；showImage="false" 去掉图标，只显示文字。 -->
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
+  <ribbon>
+    <tabs>
+      <tab id="tabCustomToolbar2" label="自定义工具栏2">
+
+        <group id="grpCommon" label="常用">
+          <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
+          <button id="cmdFileOpen" label="打开" onAction="OnMso" tag="FileOpen"/>
+          <button id="cmdFileSave" label="保存" onAction="OnMso" tag="FileSave"/>
+          <!-- 打印/预览（2026-10-15 应要求：打开"文件 → 打印"backstage，右侧带实时预览）。
+               ⚠️ 命令的坑：
+               - FilePrintPreview（打印预览）是 splitButton，必须 <control>（约定 15）；
+               - FilePrint 弹的是**老式打印对话框**（用户明确不要）；
+               - **要 backstage 用 PrintPreviewAndPrint**（原生标签「打印预览和打印」，
+                 就是"文件 → 打印"那一页；FilePrintMenu「预览和打印」是另一个等价入口）。
+               FilePrint* 那些会**立即打印**的（FilePrintDefault/FilePrintQuick）别碰。
+               探测记录 com\_printprobe.log，点击实测 com\_printbtn2.ps1。 -->
+          <button id="cmdPrintPreviewAndPrint" label="打印/预览" onAction="OnMso" tag="PrintPreviewAndPrint"/>
+          <!-- 页面设置（2026-10-13 应要求加入）：原生"页面设置..."对话框。
+               label 覆盖掉原生带省略号的名字，与 Excel/PPT 两个宿主保持一致。 -->
+          <button id="cmdPageSetupDialog" label="页面设置" onAction="OnMso" tag="PageSetupDialog"/>
+          <button id="cmdCut" label="剪切" onAction="OnMso" tag="Cut"/>
+          <button id="cmdCopy" label="复制" onAction="OnMso" tag="Copy"/>
+          <button id="cmdPaste" label="粘贴" onAction="OnMso" tag="Paste"/>
+          <!-- 格式刷（2026-10-13 应要求加入）：单击用一次、双击连续用，这个语义由
+               宿主自己的命令负责，自己写按钮反而做不出"双击保持"。
+               注意：必须用 <control> 引用 —— FormatPainter 在宿主里是 toggleButton，
+               写成 <button idMso> 会被静默丢弃（实测整列少一格，无任何报错）。 -->
+          <control idMso="FormatPainter" showImage="false"/>
+          <!-- 撤消/恢复是 splitButton，<button idMso> 会被宿主静默丢弃，
+               只能做成自定义按钮，用 ExecuteMso 转发给原生命令（见 OnMso）。
+               可用态：getEnabled 只在 InvalidateControl 时才重算，所以宿主侧配了一个
+               400ms 轮询（GetEnabledMso）→ 状态变了才 Invalidate → 该置灰就置灰。
+               （曾经的教训是"自定义按钮挂 getEnabled 会永久禁用"——那是因为没人刷新它。） -->
+          <button id="cmdUndo" label="撤消" getEnabled="GetUndoEnabled" onAction="OnMso" tag="Undo"/>
+          <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" onAction="OnMso" tag="Redo"/>
+          <button id="cmdSelectAll" label="全选" onAction="OnMso" tag="SelectAll"/>
+          <!-- 表格工具（Word 专有，2026-10-13 应要求加入）：
+               这两个是**模式切换**类命令，写成 <button idMso> 会被 Word **静默丢弃**
+               （实测：XML 里有、功能区上不出现）；写成 <toggleButton idMso> 又会踩
+               "无图标时连文字都不画"的坑。所以用和格式组同一套**自定义开关按钮**：
+               label + getPressed(GetPressedMso) + onAction(ExecuteMso)，纯文字且带按下态。
+               注意 idMso 的启用状态由宿主管（光标不在表格里会自动置灰），
+               自定义按钮则"常可用"，点击时由 OnFmtToggle 先查 GetEnabledMso。 -->
+          <toggleButton id="tblDraw"   label="绘制表格"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="TableDrawTable"/>
+          <toggleButton id="tblEraser" label="橡皮擦"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="TableEraser"/>
+          <!-- 单元格对齐方式（2026-10-14 应要求加入，同日按要求改成**图标画廊**、
+               再去掉按钮自身的图标）：对应 Word 原生「表格工具|表布局」里那个 3×3 的
+               对齐按钮组。实测那 9 个是 **9 个独立按钮**（UIA 的 AutomationId 依次是
+               TableCellAlignTopLeft / TopCenter / TopRight / MiddleLeft / MiddleCenter /
+               MiddleRight / BottomLeft / BottomCenter / BottomRight），**没有**可以直接引用的
+               内置画廊，所以做成自定义 <gallery>：3 列 × 3 行、下拉里只画图标不写字。
+               图标由 Connect.AlignIcon 现画（方框 + 两条蓝线，线位表示对齐方式）——
+               因为 CommandBars.GetImageMso 在本机对任何 idMso 都报 E_UNEXPECTED，取不到原生图标。
+               按钮本身只显示文字：靠 showImage="false"（注意 large 尺寸本会忽略它，
+               这里生效是因为**根本没给 getImage**）。
+               ⚠️ 名称跟随 Word 2016 的原生叫法（中间那格叫「水平居中」，不是 2003 时代的「正中」）。 -->
+          <gallery id="galCellAlign" label="单元格对齐方式"
+                   size="normal" columns="3" rows="3"
+                   showImage="false"
+                   getEnabled="GetAlignEnabled"
+                   showItemImage="true" showItemLabel="false"
+                   getItemCount="GetAlignItemCount"
+                   getItemID="GetAlignItemID"
+                   getItemLabel="GetAlignItemLabel"
+                   getItemImage="GetAlignItemImage"
+                   getSelectedItemIndex="GetAlignSelectedIndex"
+                   onAction="OnAlignPick"/>
+          <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
+        </group>
+
+
+        <group id="grpFmt" label="格式">
+          <!-- 这 9 个开关按钮是**自定义**控件（不是 idMso 引用）：
+               idMso 的 toggleButton 在"无图标"模式下宿主连文字都不画（12px 空白条），
+               size="large" 又会把图标带回来，getImage 透明图也不认。
+               自定义控件走 label + getPressed + onAction，文字一定渲染。
+               按下态由 modFmtState.OnFmtToggle 用 ExecuteMso 转发原生命令后 Invalidate，
+               光标移动时由宿主选区事件（clsXxxEvents）刷新。 -->
+          <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
+          <comboBox idMso="Font" sizeString="微软雅黑"/>
+          <comboBox idMso="FontSize" sizeString="小六00"/>
+          <button id="cmdFontDialog" label="字体设置" onAction="OnMso" tag="FontDialog"/>
+          <toggleButton id="fmtBold"      label="加粗"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
+          <toggleButton id="fmtItalic"    label="倾斜"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
+          <toggleButton id="fmtUnderline" label="下划线"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Underline"/>
+          <toggleButton id="fmtAlignLeft" label="左对齐"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignLeft"/>
+          <toggleButton id="fmtAlignCenter" label="居中"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignCenter"/>
+          <toggleButton id="fmtAlignRight" label="右对齐"  getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignRight"/>
+          <toggleButton id="fmtAlignJustify" label="两端对齐" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignJustify"/>
+          <toggleButton id="fmtSuper"     label="上标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
+          <toggleButton id="fmtSub"       label="下标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
+          <button id="cmdParagraphDialog" label="段落设置" onAction="OnMso" tag="ParagraphDialog"/>
+        </group>
+
+        <group id="grpColor" label="颜色">
+          <!-- 取色器只能用 <control> 引用：<control> 会忽略 showImage（强制自带色块图标），
+               而 <button idMso="FontColorPicker"> 会被 Word 拒绝、整组消失。 -->
+          <control idMso="FontColorPicker"/>
+          <control idMso="TextHighlightColorPicker"/>
+        </group>
+
+        <group id="grpSym" label="符号栏">
+          <button id="symSlot01" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot02" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot03" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot04" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot05" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot06" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot07" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot08" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot09" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot10" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot11" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot12" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot13" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot14" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot15" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot16" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot17" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot18" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot19" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot20" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot21" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot22" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot23" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot24" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot25" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot26" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot27" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot28" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot29" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot30" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symAdd" getLabel="GetSymAddLabel" onAction="OnSymAdd"/>
+          <toggleButton id="symEdit" getLabel="GetSymEditLabel" getPressed="GetSymEditPressed" onAction="OnSymEdit"/>
+        </group>
+
+        <group id="grpAutoShow" label="设置">
+          <toggleButton id="cmdAutoShowTab" label="自动切换"
+                        getPressed="GetAutoShowPressed" onAction="OnToggleAutoShow"/>
+        </group>
+
+
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

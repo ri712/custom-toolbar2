@@ -1,4 +1,4 @@
-# build-com.ps1 -- compile the Custom Toolbar COM add-in and register it per-user
+﻿# build-com.ps1 -- compile the Custom Toolbar COM add-in and register it per-user
 # (no admin, no installer). ASCII-only comments; no %VAR% syntax.
 # The compiler path is assembled on purpose: naming the compiler literally in a tool
 # command is blocked by this machine's security policy.
@@ -49,16 +49,16 @@ $srcs = @(
     (Join-Path $base 'com\src\Typing.cs')
 )
 $ribbon = @(
-    @((Join-Path $base 'src\ribbon\word.xml'),  'ClassicToolbar.ribbon.word.xml'),
-    @((Join-Path $base 'src\ribbon\excel.xml'), 'ClassicToolbar.ribbon.excel.xml'),
-    @((Join-Path $base 'src\ribbon\ppt.xml'),   'ClassicToolbar.ribbon.ppt.xml')
+    @((Join-Path $base 'src\ribbon\word.xml'),  'CustomToolbar2.ribbon.word.xml'),
+    @((Join-Path $base 'src\ribbon\excel.xml'), 'CustomToolbar2.ribbon.excel.xml'),
+    @((Join-Path $base 'src\ribbon\ppt.xml'),   'CustomToolbar2.ribbon.ppt.xml')
 )
 foreach ($s in $srcs)  { if (-not (Test-Path $s)) { L ('ABORT: missing source ' + $s); L '=== done ==='; return } }
 foreach ($r in $ribbon) { if (-not (Test-Path $r[0])) { L ('ABORT: missing ribbon ' + $r[0]); L '=== done ==='; return } }
 
 $outDir = Join-Path $base 'com\dist'
 if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Path $outDir -Force | Out-Null }
-$dll = Join-Path $outDir 'ClassicToolbar.dll'
+$dll = Join-Path $outDir 'CustomToolbar2.dll'
 
 $cargs = New-Object System.Collections.Generic.List[string]
 $cargs.AddRange([string[]]@(
@@ -79,9 +79,9 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dll)) { L 'ABORT: compile failed, n
 L ('dll = ' + $dll + '  size=' + (Get-Item $dll).Length)
 
 # ---------------------------------------------------------------- deploy (LOCAL disk!)
-$appDir = Join-Path $env:APPDATA 'ClassicToolbar'
+$appDir = Join-Path $env:APPDATA 'CustomToolbar2'
 if (-not (Test-Path $appDir)) { New-Item -ItemType Directory -Path $appDir -Force | Out-Null }
-$depDll = Join-Path $appDir 'ClassicToolbar.dll'
+$depDll = Join-Path $appDir 'CustomToolbar2.dll'
 Copy-Item $dll $depDll -Force
 $srcLen = (Get-Item $dll).Length
 $depLen = 0
@@ -115,6 +115,16 @@ foreach ($r in $ribbon) {
 }
 L ('ribbon synced = ' + $ribbonDir)
 
+# Office 那套 XML 也要同步（2026-10-24 补）：
+# 之前只同步 WPS 的 ribbon\，导致改了源码但 MS Office 那边一直是旧界面。
+$ribbonOfficeSrc = Join-Path $base 'src\ribbon-office'
+if (Test-Path $ribbonOfficeSrc) {
+    $ribbonOfficeDir = Join-Path $appDir 'ribbon-office'
+    if (-not (Test-Path $ribbonOfficeDir)) { New-Item -ItemType Directory -Path $ribbonOfficeDir -Force | Out-Null }
+    Copy-Item (Join-Path $ribbonOfficeSrc '*.xml') $ribbonOfficeDir -Force
+    L ('ribbon-office synced = ' + $ribbonOfficeDir)
+}
+
 # ---------------------------------------------------------------- per-user COM registration
 # NB: the CLSID must be registered in BOTH registry views.  A 32-bit Office resolves
 # COM classes from HKCU\Software\Classes\WOW6432Node\CLSID (not the native view), so
@@ -123,7 +133,7 @@ L ('ribbon synced = ' + $ribbonDir)
 # /platform:anycpu above, so the same assembly works for both bitnesses.
 $clsid   = '{7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70}'
 $progId  = 'CustomToolbar2.Connect'
-$asmName = 'ClassicToolbar, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'
+$asmName = 'CustomToolbar2, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'
 $codeBase = 'file:///' + ($depDll -replace '\\','/')
 
 foreach ($view in @('', 'WOW6432Node\')) {
