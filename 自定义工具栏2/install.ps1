@@ -54,6 +54,14 @@ if (Test-Path $oldDir) {
 
 
 $src = Join-Path $base '自定义工具栏2'
+# 自适应包结构（2026-10-24）：
+#   新版包：install.ps1 在包根，文件在子目录「自定义工具栏2」下   → 用子目录
+#   Gitee 包：install.ps1 本身就在「自定义工具栏2」里              → 用自己所在目录
+# 不判断的话，从 Gitee 下载后直接跑会找不到 DLL（Copy-Item 静默失败）。
+if (-not (Test-Path (Join-Path $src 'CustomToolbar2.dll'))) {
+    $src = $base
+    L ('未找到子目录，改用脚本所在目录作为源：' + $src)
+}
 Copy-Item (Join-Path $src 'CustomToolbar2.dll') (Join-Path $appDir 'CustomToolbar2.dll') -Force
 foreach ($sub in @('ribbon', 'ribbon-office')) {
     $d = Join-Path $appDir $sub

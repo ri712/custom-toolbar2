@@ -36,12 +36,12 @@
 三、怎么卸
 ----------
 双击「一键卸载.bat」。会删除注册项和部署文件，
-但保留 %APPDATA%\CustomToolbar2 下的日志和设置。
+但保留 %APPDATA%\ClassicToolbar 下的日志和设置。
 
 
 四、包里的东西
 --------------
-  自定义工具栏2\CustomToolbar2.dll      加载项本体
+  自定义工具栏2\ClassicToolbar.dll      加载项本体
   自定义工具栏2\ribbon\*.xml            WPS 用的界面定义
   自定义工具栏2\ribbon-office\*.xml     MS Office 用的界面定义
   install.ps1 / uninstall.ps1        安装 / 卸载脚本
@@ -49,19 +49,19 @@
   install.log / uninstall.log        运行日志（装完才有）
 
 安装脚本会把这些复制到：
-  %APPDATA%\CustomToolbar2\
+  %APPDATA%\ClassicToolbar\
 
 
 五、出问题怎么看
 ----------------
 1. 看 install.log（和本文件同目录）
-2. 看加载项自己的日志：%APPDATA%\CustomToolbar2\com-addin.log
+2. 看加载项自己的日志：%APPDATA%\ClassicToolbar\com-addin.log
    —— 里面记录了每次加载、界面读取、宿主判定（WPS 还是 Office）
 3. 常见情况：
    · 装完看不到选项卡 → 确认**打开了文档**（加载项跟着文档加载，
      只开应用不开文档不会触发）
    · WPS 里没有 → 检查注册表
-     HKCU\Software\Kingsoft\Office\ET\AddinsWL 下有没有 CustomToolbar2.Connect
+     HKCU\Software\Kingsoft\Office\ET\AddinsWL 下有没有 ClassicToolbar.Connect
    · Office 里没有 → 文件 → 选项 → 加载项 → COM 加载项 → 看有没有「自定义工具栏2」被禁用
 
 
