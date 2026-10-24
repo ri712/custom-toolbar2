@@ -42,11 +42,35 @@ foreach ($p in @($piaOffice, $piaExcel, $piaWord, $piaPpt, $piaExt, $piaStdole, 
 if (-not (Test-Path $compiler) -or -not (Test-Path $piaOffice)) { L 'ABORT: toolchain missing'; L '=== done ==='; return }
 
 # ---------------------------------------------------------------- compile
+# ---------------------------------------------------------------- 版本号 2.<编译次数>
+# 每次编译递增一次，写进生成的 com\_buildversion.cs。
+# （Connect.cs 里不再写 AssemblyVersion，否则重复定义报 CS0579）
+$countFile = Join-Path $base 'com\_buildcount.txt'
+$buildNo = 0
+if (Test-Path $countFile) {
+    $rawCount = (Get-Content $countFile -Raw)
+    if ($rawCount) { [int]::TryParse($rawCount.Trim(), [ref]$buildNo) | Out-Null }
+}
+$buildNo++
+Set-Content -Path $countFile -Value $buildNo -Encoding ASCII
+$ver = '2.' + $buildNo + '.0.0'
+$verFile = Join-Path $base 'com\_buildversion.cs'
+$verSrc = @"
+using System.Reflection;
+[assembly: AssemblyVersion("$ver")]
+[assembly: AssemblyFileVersion("$ver")]
+[assembly: AssemblyTitle("Custom Toolbar for Microsoft Office")]
+[assembly: AssemblyDescription("自定义工具栏2 —— COM 加载项（Word / Excel / PowerPoint）")]
+"@
+Set-Content -Path $verFile -Value $verSrc -Encoding UTF8
+L ('version = ' + $ver)
+
 $srcs = @(
     (Join-Path $base 'com\src\Connect.cs'),
     (Join-Path $base 'com\src\Hosts.cs'),
     (Join-Path $base 'com\src\Symbols.cs'),
-    (Join-Path $base 'com\src\Typing.cs')
+    (Join-Path $base 'com\src\Typing.cs'),
+    $verFile
 )
 $ribbon = @(
     @((Join-Path $base 'src\ribbon\word.xml'),  'CustomToolbar2.ribbon.word.xml'),
@@ -133,7 +157,7 @@ if (Test-Path $ribbonOfficeSrc) {
 # /platform:anycpu above, so the same assembly works for both bitnesses.
 $clsid   = '{7A2E5C31-9B4D-4E7A-8F1B-2C3D4E5F6A70}'
 $progId  = 'CustomToolbar2.Connect'
-$asmName = 'CustomToolbar2, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'
+$asmName = 'CustomToolbar2, Version=' + $ver + ', Culture=neutral, PublicKeyToken=null'
 $codeBase = 'file:///' + ($depDll -replace '\\','/')
 
 foreach ($view in @('', 'WOW6432Node\')) {

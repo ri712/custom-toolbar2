@@ -21,10 +21,9 @@ using Excel = Microsoft.Office.Interop.Excel;
 using Word = Microsoft.Office.Interop.Word;
 using Ppt = Microsoft.Office.Interop.PowerPoint;
 
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
-[assembly: AssemblyTitle("Custom Toolbar for Microsoft Office")]
-[assembly: AssemblyDescription("自定义工具栏2 —— COM 加载项（Word / Excel / PowerPoint）")]
+// 程序集版本 / 标题 / 描述由 build-com.ps1 生成到 com\_buildversion.cs（2026-10-24）：
+//   版本号格式 2.<编译次数>，每次 build 自动递增。
+// 这里不要再写 AssemblyVersion —— 会和生成的重复定义，编译报 CS0579。
 
 namespace CustomToolbar2
 {

@@ -61,6 +61,21 @@ foreach ($sub in @('ribbon', 'ribbon-office')) {
     Copy-Item (Join-Path (Join-Path $src $sub) '*.xml') $d -Force
 }
 $depDll = Join-Path $appDir 'CustomToolbar2.dll'
+
+# 程序集版本从 DLL 实际读取（2026-10-24）：
+# 版本号是 2.<编译次数>，每次编译会变，硬编码会导致注册表的 Assembly 值对不上，
+# CLR 加载失败（症状：加载项显示「未加载。加载 COM 项时出现运行错误」）。
+try
+{
+    if (Test-Path $depDll)
+    {
+        $av = [System.Reflection.AssemblyName]::GetAssemblyName($depDll).Version.ToString()
+        $asmName = 'CustomToolbar2, Version=' + $av + ', Culture=neutral, PublicKeyToken=null'
+        L ('程序集版本（从 DLL 读取）：' + $av)
+    }
+}
+catch { L ('读取程序集版本失败，沿用默认：' + $_.Exception.Message) }
+
 L ('已复制到：' + $appDir)
 
 # Office 主互操作程序集（PIA）。
