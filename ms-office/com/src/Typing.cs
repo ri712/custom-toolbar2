@@ -12,7 +12,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace ClassicToolbar
+namespace CustomToolbar2
 {
     internal static class Typing
     {

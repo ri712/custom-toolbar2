@@ -1,5 +1,5 @@
 // 符号栏数据层 —— 注册表位置与格式与 VBA 版完全一致：
-//   HKCU\Software\VB and VBA Program Settings\ClassicToolbar\Symbols
+//   HKCU\Software\VB and VBA Program Settings\CustomToolbar2\Symbols
 //     Ver = "5"      n = 个数      s1..s30 = 各符号
 // 这样用户已有的自定义符号在 COM 版里照旧可用，两版可互换。
 
@@ -7,13 +7,13 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Win32;
 
-namespace ClassicToolbar
+namespace CustomToolbar2
 {
     internal static class SymbolStore
     {
         public const int SlotCount = 30;
         public const string Version = "5";
-        private const string KeyPath = @"Software\VB and VBA Program Settings\ClassicToolbar\Symbols";
+        private const string KeyPath = @"Software\VB and VBA Program Settings\CustomToolbar2\Symbols";
 
         public static readonly string[] Defaults = new string[]
         {

@@ -1696,7 +1696,18 @@ namespace CustomToolbar2
                     f.MaximizeBox = false; f.MinimizeBox = false;
                     // ⚠️ 尺寸留足余量：宿主/系统字体或 DPI 缩放会让控件比预设更宽，
                     //    之前 380x170 出现过「说明被截断、项目地址被压成"项目地"」。
-                    f.ClientSize = new System.Drawing.Size(480, 256);
+                    // 高度 208：内容到链接底边（168+20=188）再留 20 下边距。
+                    // 没有「确定」按钮（2026-10-24 用户要求），用标题栏的 X 或 Esc 关闭。
+                    f.ClientSize = new System.Drawing.Size(480, 208);
+                    // 没有按钮就没有 AcceptButton/CancelButton：Esc 不会自动关闭，
+                    // 这里自己接一下，否则只能点标题栏的 X。
+                    f.KeyPreview = true;
+                    f.KeyDown += (s1, e1) =>
+                    {
+                        if (e1.KeyCode == System.Windows.Forms.Keys.Escape ||
+                            e1.KeyCode == System.Windows.Forms.Keys.Enter ||
+                            e1.KeyCode == System.Windows.Forms.Keys.Space) { f.Close(); }
+                    };
 
                     System.Windows.Forms.Label lblName = new System.Windows.Forms.Label();
                     lblName.Text = "自定义工具栏2";
@@ -1727,32 +1738,25 @@ namespace CustomToolbar2
                     lblUrlCap.AutoSize = true;
                     f.Controls.Add(lblUrlCap);
 
-                    // 链接显示短地址（去掉 https://），点击仍打开完整地址。
-                    // 左边界跟着标签的实际右边界走，不写死坐标。
+                    // 链接**独立一行**，宽度直接给满 440（480 - 左右边距 20×2）。
+                    // ⚠️ AutoSize=true 实测不可靠（2.172：LinkLabel 停留在默认 100px，
+                    // 只显示出 "https://gi"）—— 这类"让控件自己撑"的方案在宿主里
+                    // 已经失败两次（Label 的"："被截、LinkLabel 不撑开），
+                    // 改回固定宽度：440px 放完整 URL 绰绰有余。
                     System.Windows.Forms.LinkLabel lnk = new System.Windows.Forms.LinkLabel();
-                    lnk.Text = "gitee.com/ri712/custom-toolbar2";
-                    lnk.Left = lblUrlCap.Right + 6; lnk.Top = 144; lnk.Width = 340; lnk.Height = 20;
+                    lnk.Text = ProjectUrl;
+                    lnk.Left = 20; lnk.Top = 168; lnk.Width = 440; lnk.Height = 20;
                     lnk.AutoSize = false;
+                    // 不让链接抢初始焦点 —— 否则一打开窗口链接上就套一个焦点虚线框。
+                    lnk.TabStop = false;
                     lnk.LinkClicked += (s2, e2) =>
                     {
                         try { System.Diagnostics.Process.Start(ProjectUrl); }
                         catch (Exception ex) { Log("OnAbout 打开链接失败: " + ex.Message); }
                     };
                     f.Controls.Add(lnk);
-
-                    System.Windows.Forms.Button ok = new System.Windows.Forms.Button();
-                    // 水平居中：(480 - 72) / 2 = 204；再往下移
-                    ok.Text = "确定"; ok.Left = 204; ok.Top = 214; ok.Width = 72; ok.Height = 26;
-                    ok.DialogResult = System.Windows.Forms.DialogResult.OK;
-                    f.AcceptButton = ok; f.CancelButton = ok;
-                    // 默认焦点放在「确定」上：Label 不可 Tab，LinkLabel 可 Tab，
-                    // 不指定的话焦点会先落到链接上，回车按不到确定。
-                    // ⚠️ 只能用 TabIndex，不能在这里设 ActiveControl ——
-                    //    窗体尚未显示时会抛「无法激活不可见或已禁用的控件」，
-                    //    整个 ShowDialog 都不会执行（表现为"点了没反应"）。
-                    ok.TabIndex = 0;
-                    lnk.TabIndex = 1;
-                    f.Controls.Add(ok);
+                    // 没有「确定」按钮（2026-10-24）：按钮里中文用 GDI 排版会偏上、
+                    // 调 Padding 又无效，干脆去掉，改用标题栏 X / Esc 关闭。
 
                     Log("OnAbout: 版本=" + ver);
                     f.ShowDialog();

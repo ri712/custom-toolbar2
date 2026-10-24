@@ -70,7 +70,7 @@
 ## 依赖
 
 - **.NET Framework 4.x** —— Windows 10 及以上系统自带
-- **Microsoft Office 主互操作程序集（PIA）** —— 安装包内已附带（`经典工具栏\依赖\`），
+- **Microsoft Office 主互操作程序集（PIA）** —— 安装包内已附带（`自定义工具栏2\依赖\`），
   无需单独安装 Office
 
 > 第二个依赖容易被忽略：加载项编译时引用了 `office.dll`、`Microsoft.Office.Interop.*`
