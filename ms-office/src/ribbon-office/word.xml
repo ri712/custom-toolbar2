@@ -137,6 +137,7 @@
           <button id="symSlot30" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symAdd" getLabel="GetSymAddLabel" onAction="OnSymAdd"/>
           <toggleButton id="symEdit" getLabel="GetSymEditLabel" getPressed="GetSymEditPressed" onAction="OnSymEdit"/>
+          <button id="symReset" label="恢复默认" getVisible="GetSymResetVisible" onAction="OnSymReset"/>
         </group>
 
         <group id="grpAutoShow" label="设置">

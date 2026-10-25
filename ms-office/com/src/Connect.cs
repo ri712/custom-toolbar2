@@ -1834,6 +1834,20 @@ namespace CustomToolbar2
             return mEditMode;
         }
 
+        // 「恢复默认」只在编辑模式下显示（2026-10-25）：
+        // 一键写回出厂符号；留在编辑模式，可继续删/排，点「完成」保留、点「取消」
+        // 仍会回滚到进编辑之前的状态（备份逻辑不受影响 —— SaveList 不清备份标志）。
+        public bool GetSymResetVisible(Office.IRibbonControl control)
+        {
+            return mEditMode;
+        }
+
+        public void OnSymReset(Office.IRibbonControl control)
+        {
+            mPick = -1; mClickIdx = 0;
+            SaveList(new List<string>(SymbolStore.Defaults));
+        }
+
         public void OnPickSym(Office.IRibbonControl control)
         {
             int i = SlotIndex(control.Id);
@@ -1966,6 +1980,7 @@ namespace CustomToolbar2
             }
             try { mRibbon.InvalidateControl("symAdd"); } catch { }
             try { mRibbon.InvalidateControl("symEdit"); } catch { }
+            try { mRibbon.InvalidateControl("symReset"); } catch { }
         }
 
         // ---------------------------------------------------------------- 诊断日志（排障用）
