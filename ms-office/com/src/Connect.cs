@@ -1950,7 +1950,10 @@ namespace CustomToolbar2
         {
             SymbolStore.Save(arr);
             mList = new List<string>(arr);
-            mHasBackup = false;
+            // ⚠️ 不能在这里清 mHasBackup（2026-10-25 用户反馈）：
+            // 编辑模式里删除/移动都走这里，如果清了备份标志，
+            // 之后点「取消」就走不到恢复分支，删掉的符号找不回来。
+            // 备份只在「完成」（保留结果）或退出编辑分支里显式清。
             RefreshBar();
         }
 
