@@ -11,7 +11,9 @@ namespace CustomToolbar2
 {
     internal static class SymbolStore
     {
-        public const int SlotCount = 30;
+        public const int SlotCount = 42;   // 2026-10-25: 30 -> 42（用户要求）。
+                                           // 注册表格式不变（Ver="5", n=个数, s1..sNN），
+                                           // 旧数据（≤30 个）照常读出，多出的槽自动可用。
         public const string Version = "5";
         private const string KeyPath = @"Software\VB and VBA Program Settings\CustomToolbar2\Symbols";
 

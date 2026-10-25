@@ -116,6 +116,18 @@
           <button id="symSlot28" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symSlot29" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symSlot30" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot31" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot32" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot33" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot34" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot35" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot36" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot37" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot38" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot39" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot40" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot41" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symSlot42" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symAdd" getLabel="GetSymAddLabel" onAction="OnSymAdd"/>
           <toggleButton id="symEdit" getLabel="GetSymEditLabel" getPressed="GetSymEditPressed" onAction="OnSymEdit"/>
           <button id="symReset" label="恢复默认" getVisible="GetSymResetVisible" onAction="OnSymReset"/>
