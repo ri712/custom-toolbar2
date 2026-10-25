@@ -1404,6 +1404,10 @@ namespace CustomToolbar2
 
         // gallery 的 onAction 收 (control, selectedId, selectedIndex)；
         // 优先按 id 认，认不出再退回下标，两种都给兜住。
+        // 2026-10-25 改为：先走 COM 对象模型（WordHost.SetCellAlign）——
+        // WPS 文字不认 mso 的 TableCellAlign*（GetEnabledMso 抛「值不在预期的范围内」，
+        // 异常把这里整个拦断，表现为"点了没反应"）；对象模型 Word/WPS 都支持。
+        // 对象模型失败（不在表格等）才退回 mso 命令。
         public void OnAlignPick(Office.IRibbonControl control, string selectedId, int selectedIndex)
         {
             try
@@ -1411,12 +1415,22 @@ namespace CustomToolbar2
                 int i = AlignIndexOf(selectedId);
                 if (i < 0 && selectedIndex >= 0 && selectedIndex < AlignTags.Length) { i = selectedIndex; }
                 if (i < 0) { Log("OnAlignPick: unknown item id=" + selectedId + " idx=" + selectedIndex); return; }
-                if (mHost == null || mHost.Bars == null) { return; }
-                if (Convert.ToBoolean(mHost.Bars.GetEnabledMso(AlignTags[i])))
+
+                bool done = false;
+                WordHost wh = mHost as WordHost;
+                if (wh != null) { done = wh.SetCellAlign(i); }
+
+                if (!done && mHost != null && mHost.Bars != null)
                 {
-                    mHost.Bars.ExecuteMso(AlignTags[i]);
-                    Log("cell align -> " + AlignTags[i]);
+                    if (Convert.ToBoolean(mHost.Bars.GetEnabledMso(AlignTags[i])))
+                    {
+                        mHost.Bars.ExecuteMso(AlignTags[i]);
+                        done = true;
+                    }
                 }
+
+                if (done) { Log("cell align -> " + AlignTags[i]); }
+                else { Log("OnAlignPick: 未能设置 idx=" + i + "（不在表格里？）"); }
                 // 和 OnFmtToggle 一样：改完状态得自己刷一次，否则高亮停在旧项
                 RefreshFmtState();
             }

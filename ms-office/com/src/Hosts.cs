@@ -500,6 +500,27 @@ namespace CustomToolbar2
         // 竖向 wdCellAlignVertical Top=0 / Center=1 / Bottom=3；
         // 横向 wdAlignParagraph Center=1、Right=2、其余（左/两端）都算第 0 列
         //（"左"这一列原生命令实际落在两端对齐上，见安装说明坑 24）。
+        // 把九宫格里第 idx 项（0..8，行主序）写到选区：
+        // 竖向设 Cells.VerticalAlignment，横向设 ParagraphFormat.Alignment。
+        // 2026-10-25：WPS 文字不认 mso 的 TableCellAlign* 命令（GetEnabledMso 直接抛
+        // 「值不在预期的范围内」），所以这条路必须用对象模型走 —— Word / WPS 通用。
+        // 横向左列与 Word 原生命令一致落在"两端对齐"(=3) 上，见安装说明坑 24。
+        public bool SetCellAlign(int idx)
+        {
+            try
+            {
+                Word.Cells cells = app.Selection.Cells;
+                if (cells == null || cells.Count == 0) { return false; }
+                int row = idx / 3, col = idx % 3;
+                int v = (row == 0) ? 0 : (row == 1 ? 1 : 3);   // wdCellAlignVertical Top/Center/Bottom
+                int h = (col == 1) ? 1 : (col == 2 ? 2 : 3);   // Center / Right / Justify(左列)
+                cells.VerticalAlignment = (Word.WdCellVerticalAlignment)v;
+                app.Selection.ParagraphFormat.Alignment = (Word.WdParagraphAlignment)h;
+                return true;
+            }
+            catch { return false; }
+        }
+
         public int GetCellAlignIndex()
         {
             try
