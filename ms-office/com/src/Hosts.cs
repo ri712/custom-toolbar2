@@ -409,7 +409,19 @@ namespace CustomToolbar2
 
         public override string GetFontName()
         {
-            try { return Convert.ToString(app.Selection.Font.Name); } catch { return ""; }
+            try
+            {
+                string n = Convert.ToString(app.Selection.Font.Name);
+                // 2026-10-30：文档用了本机没装的字体时，WPS 文字的 Font.Name 可能
+                // 返回空串 —— 中文字体通常挂在 NameFarEast 槽，补一次兜底。
+                // （MS Word 对缺失字体仍返回名字，走不到这里；多读一次无害。）
+                if (string.IsNullOrEmpty(n))
+                {
+                    try { n = Convert.ToString(app.Selection.Font.NameFarEast); } catch { }
+                }
+                return n ?? "";
+            }
+            catch { return ""; }
         }
         public override void SetFontName(string name)
         {

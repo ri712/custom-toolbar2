@@ -450,14 +450,41 @@ namespace CustomToolbar2
         // 用户明确要求左边是固定词，不是一个会变的字体名。
         // 同字号：标签带当前字体名，否则 WPS 演示里下拉框不刷新。
         // 同字号：固定显示「字体」，当前字体由下拉框显示。
+        // 有效字体列表 = 本机字体 + 当前缺失字体（2026-10-30）：
+        // 文档可能指定本机没装的字体（如「方正小标宋」），WPS 文字下它不在
+        // FontList() 里 → getSelectedItemIndex 返回 -1 → 下拉框显示空白
+        // （Word 的 word.xml 是另一套用法，没这个现象）。
+        // 把当前字体动态追加到列表末尾，选中态就能正常显示；光标离开后自动消失。
+        private string[] EffectiveFontList()
+        {
+            var L = FontList();
+            string cur = CurFont();
+            if (!string.IsNullOrEmpty(cur))
+            {
+                bool found = false;
+                foreach (string s in L)
+                {
+                    if (string.Equals(s, cur, StringComparison.OrdinalIgnoreCase)) { found = true; break; }
+                }
+                if (!found)
+                {
+                    var l2 = new string[L.Length + 1];
+                    Array.Copy(L, l2, L.Length);
+                    l2[L.Length] = cur;
+                    return l2;
+                }
+            }
+            return L;
+        }
+
         public string GetFontLabel(Office.IRibbonControl c)
         {
             return "字体";
         }
-        public int GetFontCount(Office.IRibbonControl c) { return FontList().Length; }
+        public int GetFontCount(Office.IRibbonControl c) { return EffectiveFontList().Length; }
         public string GetFontItemLabel(Office.IRibbonControl c, int index)
         {
-            var L = FontList();
+            var L = EffectiveFontList();
             return (index >= 0 && index < L.Length) ? L[index] : "";
         }
         public int GetFontSelectedIndex(Office.IRibbonControl c)
@@ -466,11 +493,13 @@ namespace CustomToolbar2
             {
                 string cur = CurFont();
                 if (string.IsNullOrEmpty(cur)) { return -1; }
-                var L = FontList();
+                var L = EffectiveFontList();
                 for (int i = 0; i < L.Length; i++)
                 {
                     if (string.Equals(L[i], cur, StringComparison.OrdinalIgnoreCase)) { return i; }
                 }
+                // 走到这里说明宿主返回的字体名连"动态追加"都没覆盖到（异常情况），留日志
+                Log("GetFontSelectedIndex: 当前字体不在列表（含追加项）: [" + cur + "]");
             }
             catch { }
             return -1;
