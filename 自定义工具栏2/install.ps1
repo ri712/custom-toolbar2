@@ -70,16 +70,24 @@ foreach ($sub in @('ribbon', 'ribbon-office')) {
 }
 $depDll = Join-Path $appDir 'CustomToolbar2.dll'
 
-# 程序集版本从 DLL 实际读取（2026-10-24）：
+# 程序集版本从 DLL 实际读取（2026-10-24，2026-10-30 改文件版本）：
 # 版本号是 2.<编译次数>，每次编译会变，硬编码会导致注册表的 Assembly 值对不上，
 # CLR 加载失败（症状：加载项显示「未加载。加载 COM 项时出现运行错误」）。
+# ⚠️ 不能用 GetAssemblyName：目标机器的 PowerShell 2.0 跑在 CLR 2.0 上，
+#    读 CLR 4 的 DLL 会报「生成此程序集的运行时比当前加载的运行时新」（Win7 实测），
+#    然后沿用默认 1.0.0.0 —— 还是加载失败。改读 PE 文件版本（VersionInfo），
+#    它由 Windows 资源 API 提供，跟 PowerShell 用哪个 CLR 无关。
+#    （编译时 AssemblyVersion 与 AssemblyFileVersion 相同，两者一致。）
 try
 {
     if (Test-Path $depDll)
     {
-        $av = [System.Reflection.AssemblyName]::GetAssemblyName($depDll).Version.ToString()
-        $asmName = 'CustomToolbar2, Version=' + $av + ', Culture=neutral, PublicKeyToken=null'
-        L ('程序集版本（从 DLL 读取）：' + $av)
+        $fv = (Get-Item $depDll).VersionInfo.FileVersion
+        if ($fv)
+        {
+            $asmName = 'CustomToolbar2, Version=' + $fv + ', Culture=neutral, PublicKeyToken=null'
+            L ('程序集版本（从 DLL 文件版本读取）：' + $fv)
+        }
     }
 }
 catch { L ('读取程序集版本失败，沿用默认：' + $_.Exception.Message) }
@@ -87,28 +95,26 @@ catch { L ('读取程序集版本失败，沿用默认：' + $_.Exception.Messag
 L ('已复制到：' + $appDir)
 
 # Office 主互操作程序集（PIA）。
-# 只有 WPS、没装 Microsoft Office 的机器上，GAC 里没有这些程序集 ——
-# 缺了会导致 COM 类创建失败，WPS 会报「加载项存在问题，启用失败」。
+# 判定标准不是「装没装 Office」，而是 **GAC 里有没有 15.0 的 PIA** ——
+# 加载项编译引用的就是 15.0，CLR 按强名称严格匹配版本：
+#   · Office 2013/2016：GAC 自带 15.0        → 不用复制
+#   · Office 2003     ：GAC 最多只有 11.0    → 必须复制我们带的 15.0
+#     （2026-10-30 Win7 实测：2003 也注册 Word.Application，旧判定「装了 Office」
+#      会误跳过复制，PIA 缺失 → COM 类创建失败 → WPS 报「启用失败」）
+#   · 只装 WPS        ：GAC 里什么都没有     → 同上，必须复制
 $depDir = Join-Path $src '依赖'
-# ⚠️ 只有**没装 Office** 的机器才需要这份 PIA。
-#    装了 Office 的机器 GAC 里有官方对应版本（如 2016 是 16.0），
-#    而我们带的是 15.0 —— CLR 优先加载程序目录，15.0 会盖过 16.0，
-#    和 Office 2016 的类型库对不上，表现为「加载 COM 加载项时出现运行错误」。
-$officeInstalled = (Test-Path 'HKLM://SOFTWARE//Classes//Word.Application') -or
-                   (Test-Path 'HKLM://SOFTWARE//Classes//Excel.Application') -or
-                   (Test-Path 'HKLM://SOFTWARE//Classes//PowerPoint.Application')
-if ($officeInstalled) {
-    L '检测到已安装 Microsoft Office —— 跳过 PIA 复制，使用 GAC 里的官方版本'
-    # 清掉以前可能残留的旧 PIA，避免继续盖住 GAC
+$gacHas15 = Test-Path 'C:\Windows\assembly\GAC_MSIL\Microsoft.Office.Interop.Word\15.0.0.0__71e9bce111e9429c'
+if ($gacHas15) {
+    L 'GAC 里有 15.0 PIA —— 跳过 PIA 复制，并清理目录里可能残留的旧 PIA'
     foreach ($f in (Get-ChildItem $appDir -Filter '*.dll' -ErrorAction SilentlyContinue)) {
         if ($f.Name -ne 'CustomToolbar2.dll') { try { Remove-Item $f.FullName -Force } catch { } }
     }
 } elseif (Test-Path $depDir) {
     $depFiles = Get-ChildItem $depDir -Filter *.dll
     Copy-Item (Join-Path $depDir '*.dll') $appDir -Force
-    L ('未安装 Office —— 已复制 PIA 依赖：' + $depFiles.Count + ' 个')
+    L ('GAC 里没有 15.0 PIA —— 已复制 PIA 依赖：' + $depFiles.Count + ' 个')
 } else {
-    L '警告：包内没有「依赖」目录 —— 只有 WPS 的机器上可能加载失败'
+    L '警告：包内没有「依赖」目录，且 GAC 里没有 15.0 PIA —— 加载会失败'
 }
 
 # 解除"来自网络/压缩包"的锁定标记。
