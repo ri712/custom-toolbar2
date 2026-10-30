@@ -163,17 +163,45 @@ foreach ($comp in @('WPS', 'ET', 'WPP')) {
    if (Test-Path $koc) { try { Remove-Item $koc -Recurse -Force; L '已移除旧 ProgID 类键' } catch { } }
 
 # ---------- 2) 注册 COM 类 ----------
-$codeBase = 'file:///' + ($depDll -replace '\\', '/')
-foreach ($view in @('', 'WOW6432Node\')) {
-    $k = 'HKCU:\Software\Classes\' + $view + 'CLSID\' + $clsid + '\InprocServer32'
-    if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
-    New-ItemProperty -Path $k -Name '(default)'      -Value 'mscoree.dll'   -PropertyType String -Force | Out-Null
-    New-ItemProperty -Path $k -Name 'ThreadingModel' -Value 'Both'          -PropertyType String -Force | Out-Null
-    New-ItemProperty -Path $k -Name 'Assembly'       -Value $asmName        -PropertyType String -Force | Out-Null
-    New-ItemProperty -Path $k -Name 'Class'          -Value $progId         -PropertyType String -Force | Out-Null
-    New-ItemProperty -Path $k -Name 'RuntimeVersion' -Value 'v4.0.30319'    -PropertyType String -Force | Out-Null
-    New-ItemProperty -Path $k -Name 'CodeBase'       -Value $codeBase       -PropertyType String -Force | Out-Null
-    L ('已注册 CLSID：' + $k)
+# 2026-10-30 改用 .NET 自带 RegAsm（Win7+PS2/CLR2 实测）：
+#   手写注册表项（default/ThreadingModel/Assembly/Class/RuntimeVersion/CodeBase）
+#   在 Win7 上 COM 激活报 0x80070002 —— Fusion 日志显示根本没走到程序集绑定，
+#   是缺了 RegAsm 写的辅助键；用 RegAsm 注册后 cscript 激活立即成功。
+#   RegAsm 由 CLR4 运行，顺带验证了 DLL 与依赖可加载，失败时还会报具体原因。
+# 64 位 + 32 位各跑一次：WPS 多为 32 位进程，读 WOW6432Node 视图。
+# RegAsm 在管理员下写 HKLM、普通权限写 HKCU，两种情况 HKCR 合并视图都有效。
+$regasmOk = 0
+$dllPath = Join-Path $src 'CustomToolbar2.dll'
+foreach ($ra in @('C:\Windows\Microsoft.NET\Framework64\v4.0.30319\RegAsm.exe',
+                  'C:\Windows\Microsoft.NET\Framework\v4.0.30319\RegAsm.exe')) {
+    if (Test-Path $ra) {
+        $out = & $ra /codebase $dllPath 2>&1
+        L ('RegAsm(' + $ra + ') exit=' + $LASTEXITCODE)
+        if ($LASTEXITCODE -eq 0) { $regasmOk++ }
+        else { L ('RegAsm 输出：' + ($out -join ' | ')) }
+    } else {
+        L ('找不到 ' + $ra)
+    }
+}
+
+if ($regasmOk -lt 1) {
+    # ---------- 兜底：RegAsm 全失败才手写注册表项 ----------
+    L 'RegAsm 全部失败 —— 回退手写注册表项'
+    $codeBase = 'file:///' + ($depDll -replace '\\', '/')
+    foreach ($view in @('', 'WOW6432Node\')) {
+        $k = 'HKCU:\Software\Classes\' + $view + 'CLSID\' + $clsid + '\InprocServer32'
+        if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
+        New-ItemProperty -Path $k -Name '(default)'      -Value 'mscoree.dll'   -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $k -Name 'ThreadingModel' -Value 'Both'          -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $k -Name 'Assembly'       -Value $asmName        -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $k -Name 'Class'          -Value $progId         -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $k -Name 'RuntimeVersion' -Value 'v4.0.30319'    -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $k -Name 'CodeBase'       -Value $codeBase       -PropertyType String -Force | Out-Null
+        L ('已注册 CLSID：' + $k)
+    }
+}
+else {
+    L ('RegAsm 注册成功（' + $regasmOk + '/2）')
 }
 
 # ---------- 3) ProgID（"CLSID" 必须是子键，值名不能叫 CLSID） ----------
