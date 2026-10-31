@@ -232,6 +232,25 @@ foreach ($comp in @('WPS', 'ET', 'WPP')) {
     L ('已加入 WPS 白名单：' + $comp)
 }
 
+# ---------- 5.5) 从 WPS 黑名单/崩溃列表摘除自己 ----------
+# WPS 会把加载失败的加载项记进 AddinsBL（黑名单）/AddinsCL —— 黑名单**优先于白名单**，
+# 一旦进去，重装多少次都没用（2026-10-31 Win7 实测：DLL 替换竞争导致 ET 崩一次后，
+# ET 把加载项拉黑 → 选项卡消失、GetCustomUI 不再被调，而文字组件不受影响）。
+# 所以每次安装都把自己从三个组件的 BL/CL 里摘出来。
+foreach ($comp in @('WPS', 'ET', 'WPP')) {
+    foreach ($list in @('AddinsBL', 'AddinsCL')) {
+        $kb = 'HKCU:\Software\Kingsoft\Office\' + $comp + '\' + $list
+        $ib = Get-Item $kb -ErrorAction SilentlyContinue
+        if ($ib) {
+            foreach ($n in $ib.GetValueNames()) {
+                if ($n -eq $progId) {
+                    try { Remove-ItemProperty -Path $kb -Name $n -Force; L ('已从黑名单移除：' + $comp + '\' + $list) } catch { }
+                }
+            }
+        }
+    }
+}
+
 # ---------- 6) 回读 ----------
 L '--- 回读 ---'
 L ('  CLSID 存在：' + (Test-Path ('HKCU:\Software\Classes\CLSID\' + $clsid)))
