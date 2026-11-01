@@ -4,7 +4,7 @@
 <customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
   <ribbon>
     <tabs>
-      <tab id="tabCustomToolbar2" label="自定义工具栏2" insertBeforeMso="TabHome">
+      <tab id="tabCustomToolbar2" label="自定义工具栏2" insertAfterMso="TabAddIns">
 
         <group id="grpCommon" label="常用">
           <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
