@@ -83,7 +83,9 @@
           <!-- 取色器只能用 <control> 引用：<control> 会忽略 showImage（强制自带色块图标），
                而 <button idMso="..."> 会被宿主拒绝、整组消失。 -->
           <control idMso="FontColorPicker"/>
-          <control idMso="CellFillColorPicker"/>
+          <!-- 2026-11-01：填充颜色小按钮默认只显示图标，加 showLabel 显示原生文字
+               （Word 套同款改法已验证可被接受；若整组消失则回退=删 showLabel） -->
+          <control idMso="CellFillColorPicker" showLabel="true"/>
         </group>
 
         <group id="grpSym" label="符号栏">
