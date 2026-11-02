@@ -1481,12 +1481,16 @@ namespace CustomToolbar2
         public bool GetUndoEnabled(Office.IRibbonControl control) { return GetMsoEnabled("Undo"); }
         public bool GetRedoEnabled(Office.IRibbonControl control) { return GetMsoEnabled("Redo"); }
 
-        // 「保存」按钮：文件未修改（Saved=true）或无活动文档时置灰（2026-11-02 用户要求）。
-        // 可用性来自宿主对象模型的 .Saved，**不能**用 GetEnabledMso("FileSave") ——
-        // 本项目里 GetEnabledMso 有不跟随真实状态的记录（见 Redo，坑 22）。
+        // 「保存」按钮：文件未修改或无文档时置灰（2026-11-02 用户要求）。
+        // ⚠️ 2026-11-02 崩溃修复：**不能用宿主 .Saved 轮询** —— Excel 的
+        // 「设置单元格格式」等模态对话框打开期间，150ms 一次的
+        // Workbook.Saved 对象模型调用会让 **Excel 整体崩溃退出**（2.182 实测）。
+        // 改用 CommandBars 层 GetEnabledMso("FileSave")：原生保存按钮的状态
+        // 本身就是「有未保存修改才可用」，语义等价；且与 undo/redo 轮询同源
+        // —— 同一层在模态对话框下跑了两年从未出事。
         public bool GetSaveEnabled(Office.IRibbonControl control)
         {
-            try { return mHost != null && mHost.IsDirty(); } catch { return false; }
+            try { return GetMsoEnabled("FileSave"); } catch { return false; }
         }
 
         private bool mSaveSeen;
@@ -1496,7 +1500,7 @@ namespace CustomToolbar2
         {
             try
             {
-                bool dirty = mHost != null && mHost.IsDirty();
+                bool dirty = GetMsoEnabled("FileSave");
                 if (!mSaveSeen || dirty != mSaveState)
                 {
                     mSaveState = dirty;
