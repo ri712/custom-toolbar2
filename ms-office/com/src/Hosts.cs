@@ -54,6 +54,14 @@ namespace CustomToolbar2
         // 返回 false 表示本宿主没实现，调用方回退到 mso。
         public virtual bool ShowPrintPreview() { return false; }
 
+        // 当前文档是否有未保存的修改（决定「保存」按钮可用/置灰，2026-11-02）。
+        // 三家对象模型都有 .Saved（true = 无未保存修改）；无活动文档时抛异常
+        // → 各宿主 catch 后返回 false（按钮置灰是合理语义：没文档可存）。
+        public virtual bool IsDirty()
+        {
+            return false;
+        }
+
         protected static void Fail(string msg)
         {
             MessageBox.Show(msg, "自定义工具栏2", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
@@ -139,6 +147,11 @@ namespace CustomToolbar2
                 sel.Font.Size = pt;
             }
             catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
+        }
+        public override bool IsDirty()
+        {
+            // Excel：ActiveWorkbook 无工作簿时抛异常 → false（置灰）
+            try { return !app.ActiveWorkbook.Saved; } catch { return false; }
         }
 
         // 符号追加到当前单元格末尾。
@@ -437,6 +450,11 @@ namespace CustomToolbar2
             try { app.Selection.Font.Size = (float)pt; }
             catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
         }
+        public override bool IsDirty()
+        {
+            // Word：ActiveDocument 无文档/多文档态异常 → false（置灰）
+            try { return !app.ActiveDocument.Saved; } catch { return false; }
+        }
 
         public override bool TryGetSelectedAmount(out decimal value)
         {
@@ -629,6 +647,12 @@ namespace CustomToolbar2
                 tr.Font.Size = (float)pt;
             }
             catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
+        }
+        public override bool IsDirty()
+        {
+            // PPT：Saved 是 MsoTriState 枚举（不是 bool，Word/Excel 的才是）；
+            // msoTrue=-1、msoFalse=0，按 int != 0 判断对非标准返回值也稳健
+            try { return ((int)app.ActivePresentation.Saved) != 0; } catch { return false; }
         }
 
         public override bool TryGetSelectedAmount(out decimal value)

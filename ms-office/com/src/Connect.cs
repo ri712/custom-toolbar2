@@ -1481,6 +1481,33 @@ namespace CustomToolbar2
         public bool GetUndoEnabled(Office.IRibbonControl control) { return GetMsoEnabled("Undo"); }
         public bool GetRedoEnabled(Office.IRibbonControl control) { return GetMsoEnabled("Redo"); }
 
+        // 「保存」按钮：文件未修改（Saved=true）或无活动文档时置灰（2026-11-02 用户要求）。
+        // 可用性来自宿主对象模型的 .Saved，**不能**用 GetEnabledMso("FileSave") ——
+        // 本项目里 GetEnabledMso 有不跟随真实状态的记录（见 Redo，坑 22）。
+        public bool GetSaveEnabled(Office.IRibbonControl control)
+        {
+            try { return mHost != null && mHost.IsDirty(); } catch { return false; }
+        }
+
+        private bool mSaveSeen;
+        private bool mSaveState;
+
+        private void PollSaveState()
+        {
+            try
+            {
+                bool dirty = mHost != null && mHost.IsDirty();
+                if (!mSaveSeen || dirty != mSaveState)
+                {
+                    mSaveState = dirty;
+                    try { mRibbon.InvalidateControl("cmdFileSave"); } catch { }
+                    Log("save state dirty = " + dirty);
+                }
+                mSaveSeen = true;
+            }
+            catch (Exception ex) { Log("PollSaveState failed: " + ex.Message); }
+        }
+
         private void PollUndoRedo()
         {
             try
@@ -1497,6 +1524,7 @@ namespace CustomToolbar2
                     }
                 }
                 mUndoSeen = true;
+                PollSaveState();          // 保存按钮状态与 undo/redo 同一 150ms 轮询
             }
             catch (Exception ex) { Log("PollUndoRedo failed: " + ex.Message); }
         }
