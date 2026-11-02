@@ -62,6 +62,18 @@ namespace CustomToolbar2
             return false;
         }
 
+        // 宿主是否处于「忙」状态（模态对话框 / 编辑中等），2026-11-02。
+        // 🔴 背景：Excel 打开「设置单元格格式」等模态对话框时，150ms 轮询的
+        //    任何 COM 调用（GetEnabledMso、Selection、Saved……）都会让 Excel
+        //    卡死甚至崩溃退出 —— 对话框确定时触发的同步事件回调同样危险。
+        // 忙 = true 时，轮询和事件回调必须**立即返回、不发任何 COM 调用**。
+        // 目前只有 Excel 实现（Application.Ready 是 Excel 专有属性，官方用途
+        // 正是让外接程序探测「宿主忙」）；Word/PPT 无此属性，保持旧行为。
+        public virtual bool IsBusy()
+        {
+            return false;
+        }
+
         protected static void Fail(string msg)
         {
             MessageBox.Show(msg, "自定义工具栏2", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
@@ -152,6 +164,13 @@ namespace CustomToolbar2
         {
             // Excel：ActiveWorkbook 无工作簿时抛异常 → false（置灰）
             try { return !app.ActiveWorkbook.Saved; } catch { return false; }
+        }
+        public override bool IsBusy()
+        {
+            // Application.Ready：官方用途就是让外接程序探测宿主是否忙
+            //（对话框打开 / 编辑 / 剪切复制中 → false）。WPS 表格若不支持该属性
+            // 会走 catch → false（保持旧行为，用户未在 WPS 表格侧报过崩溃）。
+            try { return !app.Ready; } catch { return false; }
         }
 
         // 符号追加到当前单元格末尾。

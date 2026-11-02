@@ -1560,6 +1560,11 @@ namespace CustomToolbar2
         // 宿主事件（选区变化等）统一走这里：格式按下态 + 撤消/恢复可用态一起刷
         private void RefreshAll()
         {
+            // 🔴 宿主忙（模态对话框等）时立即返回、不发任何 COM 调用：
+            //    timer tick 和全部宿主事件都汇聚到这里，一个闸门全覆盖。
+            //    背景：Excel 模态对话框期间的 COM 调用会导致卡死/崩溃（2026-11-02）。
+            //    关闭对话框后 Ready 恢复 true，下一轮 150ms 自动补齐状态。
+            if (mHost != null && mHost.IsBusy()) { return; }
             RefreshFmtState();
             PollUndoRedo();
         }
