@@ -192,6 +192,15 @@ namespace CustomToolbar2
         // 手机会话：锚定 ActiveCell，会话文本 = 格内容的追加部分
         private Excel.Range _phoneCell;
         private int _phoneBaseLen;
+        // 轮询最后记住的选区坐标（图片插入时 Selection/ActiveCell 双失败的兜底）
+        internal float _lastAnchorLeft;
+        internal float _lastAnchorTop;
+
+        internal void RememberAnchor(float left, float top)
+        {
+            _lastAnchorLeft = left;
+            _lastAnchorTop = top;
+        }
 
         public override void ResetPhoneSession()
         {
@@ -230,7 +239,8 @@ namespace CustomToolbar2
         {
             try
             {
-                // 锚定当前选区左上角；选中的是图形（非单元格）时回退 ActiveCell；再失败用原点
+                // 锚定链：Selection(单元格) → ActiveCell → 轮询记住的最后一次选区坐标 → (0,0)
+                // （选中图形时 Selection 非 Range，WPS 表格的 ActiveCell 也可能为空）
                 float left = 0f, top = 0f;
                 string anchorDesc = "(0,0)";
                 try
@@ -242,9 +252,21 @@ namespace CustomToolbar2
                         left = (float)sel.Left;
                         top = (float)sel.Top;
                         anchorDesc = sel.Address;
+                        RememberAnchor(left, top);
+                    }
+                    else
+                    {
+                        left = _lastAnchorLeft;
+                        top = _lastAnchorTop;
+                        anchorDesc = "last(" + left + "," + top + ")";
                     }
                 }
-                catch { }
+                catch
+                {
+                    left = _lastAnchorLeft;
+                    top = _lastAnchorTop;
+                    anchorDesc = "last(" + left + "," + top + ")";
+                }
                 // Excel 的 AddPicture 需要显式宽高（点）：按图片像素 × 0.75 换算，上限 400pt
                 float w = 300f, h = 225f;
                 try

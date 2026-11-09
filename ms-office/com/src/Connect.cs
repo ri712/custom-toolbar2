@@ -1625,7 +1625,15 @@ namespace CustomToolbar2
                     try
                     {
                         Excel.Range sel = appExcelSel();
-                        if (sel != null) { addr = sel.Address; }
+                        if (sel != null)
+                        {
+                            addr = sel.Address;
+                            ExcelHost eh = mHost as ExcelHost;
+                            if (eh != null)
+                            {
+                                try { eh.RememberAnchor((float)sel.Left, (float)sel.Top); } catch { }
+                            }
+                        }
                     }
                     catch { }
                     if (_phoneLastAddr != null && addr != _phoneLastAddr)
