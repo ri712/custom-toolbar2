@@ -203,7 +203,18 @@ namespace CustomToolbar2
         internal static void SendList(List<INPUT> list)
         {
             if (list == null || list.Count == 0) { return; }
-            Send(list.ToArray());
+            // 分块发送：一次性注入大量事件（长按退格可达上百个 INPUT）时，
+            // 低级键盘钩子链（输入法/安全软件）可能因处理超时丢弃事件 —— 漏删。
+            // 每块 ~12 键，块间 Sleep 20ms 让钩子和宿主消化。
+            int chunk = 24;                                    // 12 个按键（down+up）
+            for (int i = 0; i < list.Count; i += chunk)
+            {
+                int n = Math.Min(chunk, list.Count - i);
+                INPUT[] arr = new INPUT[n];
+                list.CopyTo(i, arr, 0, n);
+                Send(arr);
+                if (i + n < list.Count) { System.Threading.Thread.Sleep(20); }
+            }
         }
     }
 
