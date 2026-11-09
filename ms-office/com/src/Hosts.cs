@@ -230,12 +230,19 @@ namespace CustomToolbar2
         {
             try
             {
-                // 锚定当前选区左上角；失败/多选区回退到工作表原点
+                // 锚定当前选区左上角；选中的是图形（非单元格）时回退 ActiveCell；再失败用原点
                 float left = 0f, top = 0f;
+                string anchorDesc = "(0,0)";
                 try
                 {
                     Excel.Range sel = app.Selection as Excel.Range;
-                    if (sel != null) { left = (float)sel.Left; top = (float)sel.Top; }
+                    if (sel == null) { sel = app.ActiveCell; }
+                    if (sel != null)
+                    {
+                        left = (float)sel.Left;
+                        top = (float)sel.Top;
+                        anchorDesc = sel.Address;
+                    }
                 }
                 catch { }
                 // Excel 的 AddPicture 需要显式宽高（点）：按图片像素 × 0.75 换算，上限 400pt
@@ -254,7 +261,7 @@ namespace CustomToolbar2
                     imagePath, Microsoft.Office.Core.MsoTriState.msoFalse,
                     Microsoft.Office.Core.MsoTriState.msoTrue, left, top, w, h);
                 try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
-                Connect.Log("InsertImage(excel) ok: " + imagePath);
+                Connect.Log("InsertImage(excel) ok: anchor=" + anchorDesc + " left=" + left + " top=" + top);
                 return true;
             }
             catch (Exception ex) { Connect.Log("InsertImage(excel) failed: " + ex.Message); return false; }
