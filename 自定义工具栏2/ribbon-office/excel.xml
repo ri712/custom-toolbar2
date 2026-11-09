@@ -10,7 +10,6 @@
           <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
           <button id="cmdFileOpen" label="打开" onAction="OnMso" tag="FileOpen"/>
           <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" onAction="OnMso" tag="FileSave"/>
-          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
           <!-- 打印/预览（2026-10-24）：与 Word 统一。原来用 FilePrintPreview 弹的是老式
                预览窗口，改用 PrintPreviewAndPrint 走「文件 → 打印」backstage（带实时预览）。 -->
           <button id="cmdFilePrintPreview" label="打印/预览" onAction="OnMso" tag="PrintPreviewAndPrint"/>
@@ -44,6 +43,7 @@
             <button id="cmdInsColRight" label="在右侧插入列(&amp;R)" onAction="OnInsertRC" tag="ColRight"/>
           </menu>
           <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
+          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
         </group>
 
 

@@ -10,7 +10,6 @@
           <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
           <button id="cmdFileOpen" label="打开" onAction="OnMso" tag="FileOpen"/>
           <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" onAction="OnMso" tag="FileSave"/>
-          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
           <!-- 标签统一为「打印/预览」（2026-10-24），命令仍用宿主原生的 FilePrintPreview。 -->
           <button id="cmdFilePrintPreview" label="打印/预览" onAction="OnMso" tag="FilePrintPreview"/>
           <!-- 幻灯片大小（2026-10-13 加入时叫「页面设置」，2026-10-14 应要求改回演示的叫法）：
@@ -34,6 +33,7 @@
           <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" onAction="OnMso" tag="Redo"/>
           <button id="cmdSelectAll" label="全选" onAction="OnMso" tag="SelectAll"/>
           <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
+          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
         </group>
 
 

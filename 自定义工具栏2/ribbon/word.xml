@@ -11,7 +11,6 @@
           <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
           <button id="cmdFileOpen" label="打开" onAction="OnMso" tag="FileOpen"/>
           <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" onAction="OnMso" tag="FileSave"/>
-          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
           <!-- 打印/预览（2026-10-15 应要求：打开"文件 → 打印"backstage，右侧带实时预览）。
                ⚠️ 命令的坑：
                - FilePrintPreview（打印预览）是 splitButton，必须 <control>（约定 15）；
@@ -73,6 +72,7 @@
                    getSelectedItemIndex="GetAlignSelectedIndex"
                    onAction="OnAlignPick"/>
           <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
+          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
         </group>
 
 

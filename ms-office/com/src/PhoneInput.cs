@@ -232,15 +232,13 @@ namespace CustomToolbar2
                         if (text.Length > 0)
                         {
                             PendingText = text;                 // 主线程轮询取走插入
-                            WriteResponse(ns, 200, "OK", "text/html; charset=utf-8", BuildSentPage());
                         }
-                        else
-                        {
-                            WriteResponse(ns, 200, "OK", "text/html; charset=utf-8", BuildPage());
-                        }
+                        // 无论是否发送成功都返回输入页本身（表单跳回后输入框为空，可连续输入）
+                        WriteResponse(ns, 200, "OK", "text/html; charset=utf-8", BuildPage());
                     }
                     else
                     {
+                        HideFormThreadSafe();                   // 手机扫码打开页面后隐藏电脑端二维码窗口
                         WriteResponse(ns, 200, "OK", "text/html; charset=utf-8", BuildPage());
                     }
                 }
@@ -344,15 +342,6 @@ namespace CustomToolbar2
                 "<button type=\"submit\">发送</button></form></body></html>";
         }
 
-        private static string BuildSentPage()
-        {
-            return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
-                "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-                "<style>body{font-family:sans-serif;margin:14px}a{display:inline-block;margin-top:10px;padding:12px 18px;background:#" +
-                _accent + ";color:#fff;text-decoration:none;border-radius:8px;font-size:16px}</style></head><body>" +
-                "<h3>✓ 已发送</h3><p>文字已插入文档。</p><a href=\"/?t=" + _token + "\">返回继续输入</a></body></html>";
-        }
-
         private static void WriteResponse(NetworkStream ns, int code, string reason, string ctype, string body)
         {
             byte[] data = Encoding.UTF8.GetBytes(body);
@@ -367,9 +356,28 @@ namespace CustomToolbar2
 
         internal static void ActivateForm()
         {
-            if (_form != null && !_form.IsDisposed)
+            PhoneInputForm f = _form;
+            if (f != null && !f.IsDisposed)
             {
-                try { _form.Activate(); } catch { }
+                try
+                {
+                    if (!f.Visible) { f.Show(); } else { f.Activate(); }
+                }
+                catch { }
+            }
+        }
+
+        // 手机扫码打开网页后隐藏二维码窗口（HTTP 线程 → BeginInvoke 到主线程）
+        internal static void HideFormThreadSafe()
+        {
+            PhoneInputForm f = _form;
+            if (f != null && !f.IsDisposed && f.Visible)
+            {
+                try
+                {
+                    f.BeginInvoke((MethodInvoker)delegate() { f.Hide(); });
+                }
+                catch { }
             }
         }
         internal static void BindForm(PhoneInputForm f) { _form = f; }
