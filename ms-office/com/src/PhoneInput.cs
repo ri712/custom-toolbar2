@@ -31,8 +31,58 @@ namespace CustomToolbar2
         private static string _accent;
         private static PhoneInputForm _form;
 
-        // 待插入文字：HTTP 线程写入 → Connect 的 150ms 轮询（主线程）取走插入
-        internal static volatile string PendingText;
+        // 待执行操作：HTTP 线程入队 → Connect 主线程 150ms 轮询取走执行
+        internal sealed class PhoneOp
+        {
+            public string Text;          // null = 退格操作
+            public int Backspaces;
+            public int Seq;              // 手机端发起时的选区代数（过期则丢弃）
+        }
+
+        private static readonly object _opLock = new object();
+        private static readonly Queue<PhoneOp> _ops = new Queue<PhoneOp>();
+
+        // 选区代数：宿主选区/光标变化事件（用户键盘/鼠标移动）时递增；
+        // 手机端轮询 /state 发现 seq 变化即清空输入框；过期的 op 直接丢弃。
+        private static int _selectionSeq;
+        private static int _suppressBumpUntilTick;
+
+        internal static int SelectionSeq
+        {
+            get { return System.Threading.Interlocked.CompareExchange(ref _selectionSeq, 0, 0); }
+        }
+
+        internal static void BumpSelectionSeq()
+        {
+            // 模拟输入本身也会触发选区事件 —— 抑制窗内（刚执行完手机插入）不递增
+            if (Environment.TickCount - _suppressBumpUntilTick < 0) { return; }
+            System.Threading.Interlocked.Increment(ref _selectionSeq);
+        }
+
+        internal static void SuppressBump(int ms)
+        {
+            _suppressBumpUntilTick = Environment.TickCount + ms;
+        }
+
+        private static void EnqueueOp(PhoneOp op, int phoneSeq)
+        {
+            // 手机 seq 与 PC 当前不一致 = 用户已在电脑上移动过光标 → 丢弃
+            if (phoneSeq != SelectionSeq) { return; }
+            op.Seq = SelectionSeq;
+            lock (_opLock) { _ops.Enqueue(op); }
+        }
+
+        // 主线程：取走全部待执行操作
+        internal static List<PhoneOp> TakeOps()
+        {
+            lock (_opLock)
+            {
+                if (_ops.Count == 0) { return null; }
+                List<PhoneOp> list = new List<PhoneOp>(_ops);
+                _ops.Clear();
+                return list;
+            }
+        }
 
         public static string GetLocalIPv4()
         {
@@ -198,6 +248,8 @@ namespace CustomToolbar2
                     }
                     if (method == "POST")
                     {
+                        // /type?t=token：body 形如 t=<urlencoded文本>&s=<seq>（实时输入）
+                        //              或 d=<退格数>&s=<seq>（手机退格键）
                         int cl = 0;
                         string[] lines = req.Split('\n');
                         foreach (string l in lines)
@@ -228,13 +280,29 @@ namespace CustomToolbar2
                             }
                             body = Encoding.UTF8.GetString(buf, 0, got);
                         }
-                        string text = UrlDecode(ExtractFormValue(body, "text"));
-                        if (text.Length > 0)
+                        int phoneSeq = 0;
+                        int.TryParse(ExtractFormValue(body, "s"), out phoneSeq);
+                        int dels = 0;
+                        int.TryParse(ExtractFormValue(body, "d"), out dels);
+                        if (dels > 0)
                         {
-                            PendingText = text;                 // 主线程轮询取走插入
+                            EnqueueOp(new PhoneOp { Backspaces = dels }, phoneSeq);
                         }
-                        // 无论是否发送成功都返回输入页本身（表单跳回后输入框为空，可连续输入）
-                        WriteResponse(ns, 200, "OK", "text/html; charset=utf-8", BuildPage());
+                        else
+                        {
+                            string text = UrlDecode(ExtractFormValue(body, "t"));
+                            if (text.Length > 0)
+                            {
+                                EnqueueOp(new PhoneOp { Text = text }, phoneSeq);
+                            }
+                        }
+                        // XHR 请求不导航，响应体无意义
+                        WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "ok");
+                    }
+                    else if (path.IndexOf("/state") == 0)
+                    {
+                        // 手机轮询选区代数：seq 变了 → 手机清空输入框
+                        WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "seq=" + SelectionSeq);
                     }
                     else
                     {
@@ -329,17 +397,39 @@ namespace CustomToolbar2
 
         private static string BuildPage()
         {
+            // 实时输入 JS：input/composition 事件 → 计算增量（新增文本/退格数）→ 串行队列
+            // POST /type；每 400ms 轮询 /state，PC 端选区代数变化 → 清空输入框（会话结束）
             return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
                 "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<style>body{font-family:sans-serif;margin:14px;background:#f6f6f6}" +
                 "textarea{width:100%;height:170px;font-size:16px;box-sizing:border-box}" +
-                "button{width:100%;padding:14px;font-size:18px;color:#fff;background:#" + _accent +
-                ";border:none;border-radius:8px;margin-top:12px}" +
-                "h3{margin:10px 0;color:#333}</style></head><body>" +
-                "<h3>输入要插入的文字</h3>" +
-                "<form method=\"POST\" action=\"/send?t=" + _token + "\">" +
-                "<textarea name=\"text\" placeholder=\"在这里输入文字…\"></textarea>" +
-                "<button type=\"submit\">发送</button></form></body></html>";
+                "h3{margin:10px 0;color:#333}small{color:#888}</style></head><body>" +
+                "<h3>输入文字（实时插入光标处）</h3>" +
+                "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\"></textarea>" +
+                "<small>电脑上移动光标后，这里会自动清空并切换到新位置</small>" +
+                "<script>" +
+                "var token=\"" + _token + "\";var seq=" + SelectionSeq + ";var last=\"\";" +
+                "var composing=false;var queue=[];var sending=false;" +
+                "var ta=document.getElementById(\"ta\");" +
+                "function pump(){if(sending||queue.length===0)return;sending=true;" +
+                "var b=queue.shift();var x=new XMLHttpRequest();" +
+                "x.open(\"POST\",\"/type?t=\"+token,true);" +
+                "x.onload=x.onerror=function(){sending=false;pump();};x.send(b);}" +
+                "function enqueue(b){queue.push(b);pump();}" +
+                "function handleInput(){var cur=ta.value;var common=0;var mx=Math.min(last.length,cur.length);" +
+                "while(common<mx&&last.charCodeAt(common)===cur.charCodeAt(common))common++;" +
+                "var dels=last.length-common;var added=cur.substring(common);last=cur;" +
+                "if(dels>0)enqueue(\"d=\"+dels+\"&s=\"+seq);" +
+                "if(added)enqueue(\"t=\"+encodeURIComponent(added)+\"&s=\"+seq);}" +
+                "ta.addEventListener(\"compositionstart\",function(){composing=true;});" +
+                "ta.addEventListener(\"compositionend\",function(){composing=false;handleInput();});" +
+                "ta.addEventListener(\"input\",function(){if(!composing)handleInput();});" +
+                "setInterval(function(){var x=new XMLHttpRequest();" +
+                "x.open(\"GET\",\"/state?t=\"+token,true);" +
+                "x.onload=function(){var m=x.responseText.split(\"=\");" +
+                "if(m[0]===\"seq\"){var s=parseInt(m[1],10);" +
+                "if(s!==seq){seq=s;ta.value=\"\";last=\"\";queue=[];}}};x.send();},400);" +
+                "</script></body></html>";
         }
 
         private static void WriteResponse(NetworkStream ns, int code, string reason, string ctype, string body)

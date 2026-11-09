@@ -116,7 +116,7 @@ namespace CustomToolbar2
                 mHost = CreateAdapter(Application);
                 Log("=== DLL 版本: " + BuildTag + " ===");
                 Log("OnConnection host=" + (mHost == null ? "unknown" : mHost.Kind.ToString()));
-                if (mHost != null) { mHost.HookEvents(RefreshAll); }
+                if (mHost != null) { mHost.HookEvents(OnHostSelectionChanged); }
                 StartUndoTimer();
             }
             catch (Exception ex) { Log("OnConnection failed: " + ex.Message); }
@@ -1511,6 +1511,113 @@ namespace CustomToolbar2
             catch (Exception ex) { Log("PollSaveState failed: " + ex.Message); }
         }
 
+        // 「手机扫码输入」：启动局域网 HTTP 服务 + 二维码弹窗
+        public void OnPhoneInput(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null)
+                {
+                    MessageBox.Show("请先打开一个文档", "手机扫码输入",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                string accent = "2B579A";                        // Word / WPS 文字 → 蓝
+                if (mHost.Kind == HostKind.Excel) { accent = "217346"; }        // Excel / WPS 表格 → 绿
+                if (mHost.Kind == HostKind.PowerPoint) { accent = "D24726"; }   // PPT / WPS 演示 → 橙
+                string err = PhoneInput.Start(accent);
+                if (err != null)
+                {
+                    MessageBox.Show("启动失败：" + err, "手机扫码输入",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                else
+                {
+                    PhoneInput.ActivateForm();   // 服务已在运行时，把（可能已隐藏的）弹窗恢复/置前
+                }
+            }
+            catch (Exception ex) { Log("OnPhoneInput failed: " + ex.Message); }
+        }
+
+        private bool _phoneSeen;
+
+        // 宿主选区/光标变化（用户键盘/鼠标移动）事件回调：递增手机会话代数 + 常规刷新
+        private void OnHostSelectionChanged()
+        {
+            PhoneInput.BumpSelectionSeq();
+            RefreshAll();
+        }
+
+        // 主线程轮询里消费手机端实时输入的操作队列（文本/退格）
+        private void TryConsumePhoneOps()
+        {
+            try
+            {
+                List<PhoneInput.PhoneOp> ops = PhoneInput.TakeOps();
+                if (ops == null || ops.Count == 0) { return; }
+                PhoneInput.BringHostToFront();
+                // 模拟输入本身也会触发选区事件 —— 抑制窗内不递增代数（避免误清空手机输入框）
+                PhoneInput.SuppressBump(ops.Count * 40 + 500);
+                int applied = 0;
+                foreach (PhoneInput.PhoneOp op in ops)
+                {
+                    // op 发起后用户又移动了光标 → 代数已变 → 这条过期丢弃
+                    if (op.Seq != PhoneInput.SelectionSeq) { continue; }
+                    if (op.Text != null)
+                    {
+                        string t = op.Text;
+                        if (mHost.Kind == HostKind.Excel)
+                        {
+                            // Excel：多行降级为空格（单元格内换行需要 Alt+Enter 序列，v1 简化）
+                            t = t.Replace("\r\n", " ").Replace('\n', ' ');
+                        }
+                        else
+                        {
+                            t = t.Replace("\r\n", "\r").Replace('\n', '\r');
+                        }
+                        mHost.InsertSymbol(t);
+                        applied++;
+                    }
+                    else if (op.Backspaces > 0)
+                    {
+                        if (mHost.Kind == HostKind.Excel)
+                        {
+                            // Excel 非编辑态退格会清空整个单元格 —— 线程池注入 F2(编辑) → 退格 → Enter
+                            Defer.Run(delegate()
+                            {
+                                Typing.PressVirtualKey(0x71);            // F2
+                                Defer.Run(delegate()
+                                {
+                                    for (int k = 0; k < op.Backspaces; k++)
+                                    {
+                                        Typing.PressVirtualKey(0x08);    // Backspace
+                                    }
+                                    Defer.Run(delegate()
+                                    {
+                                        Typing.PressVirtualKey(0x0D);    // Enter 确认
+                                    }, 220);
+                                }, 220);
+                            }, 50);
+                        }
+                        else
+                        {
+                            // Word/PPT：文档编辑态天然接受退格键（线程池延迟注入）
+                            Defer.Run(delegate()
+                            {
+                                for (int k = 0; k < op.Backspaces; k++)
+                                {
+                                    Typing.PressVirtualKey(0x08);
+                                }
+                            }, 50);
+                        }
+                        applied++;
+                    }
+                }
+                if (applied > 0) { Log("phone ops applied: " + applied); }
+            }
+            catch (Exception ex) { Log("TryConsumePhoneOps failed: " + ex.Message); }
+        }
+
         private void PollUndoRedo()
         {
             try
@@ -1528,6 +1635,7 @@ namespace CustomToolbar2
                 }
                 mUndoSeen = true;
                 PollSaveState();          // 保存按钮状态与 undo/redo 同一 150ms 轮询
+                TryConsumePhoneOps();      // 手机扫码输入的实时操作（若有）
             }
             catch (Exception ex) { Log("PollUndoRedo failed: " + ex.Message); }
         }
