@@ -36,6 +36,7 @@ namespace CustomToolbar2
         {
             public string Text;          // null = 退格操作
             public int Backspaces;
+            public string ImagePath;     // 非空 = 插入本地图片文件
             public int Seq;              // 手机端发起时的选区代数（过期则丢弃）
         }
 
@@ -116,6 +117,8 @@ namespace CustomToolbar2
             return "127.0.0.1";
         }
 
+        private static Point _anchor = new Point(-1, -1);   // 点击工具栏按钮时的鼠标位置
+
         // 启动服务并显示弹窗；返回 null=成功，否则为失败原因文本
         public static string Start(string accent)
         {
@@ -153,7 +156,7 @@ namespace CustomToolbar2
                 _thread = new Thread(AcceptLoop);
                 _thread.IsBackground = true;
                 _thread.Start();
-                BindForm(new PhoneInputForm(ip, _port, _token, _accent, qr));
+                BindForm(new PhoneInputForm(ip, _port, _token, _accent, qr, _anchor));
                 _form.Show();
                 return null;
             }
@@ -206,10 +209,7 @@ namespace CustomToolbar2
             try { _listener.Stop(); } catch { }
         }
 
-        internal static string GetUrl(string ip)
-        {
-            return "http://" + ip + ":" + _port + "/?t=" + _token;
-        }
+        internal static void SetAnchor(Point p) { _anchor = p; }
         internal static string GetAccent() { return _accent; }
 
         private static void AcceptLoop()
@@ -228,60 +228,54 @@ namespace CustomToolbar2
             TcpClient client = (TcpClient)o;
             try
             {
-                client.ReceiveTimeout = 10000;
+                client.ReceiveTimeout = 30000;
                 using (NetworkStream ns = client.GetStream())
                 {
                     string req = ReadAll(ns);
-                    string method = "", path = "";
+                    string method = "", path = "", body = "";
                     int sp = req.IndexOf(' ');
                     if (sp > 0)
                     {
                         method = req.Substring(0, sp);
-                        path = req.Substring(sp + 1);
-                        int e = path.IndexOf(' ');
-                        if (e > 0) { path = path.Substring(0, e); }
+                        string rest = req.Substring(sp + 1);
+                        int e = rest.IndexOf(' ');
+                        if (e > 0) { path = rest.Substring(0, e); }
+                        // body = 头之后的剩余部分
+                        int hEnd = req.IndexOf("\r\n\r\n");
+                        if (hEnd > 0 && hEnd + 4 <= req.Length) { body = req.Substring(hEnd + 4); }
                     }
                     if (path.IndexOf("t=" + _token) < 0)
                     {
                         WriteResponse(ns, 403, "Forbidden", "text/plain; charset=utf-8", "invalid link");
                         return;
                     }
-                    if (method == "POST")
+                    int phoneSeq = 0;
+                    int.TryParse(ExtractFormValue(path, "s"), out phoneSeq);   // 手机端把 seq 放在 query
+
+                    if (method == "POST" && path.IndexOf("/image") == 0)
                     {
-                        // /type?t=token：body 形如 t=<urlencoded文本>&s=<seq>（实时输入）
-                        //              或 d=<退格数>&s=<seq>（手机退格键）
-                        int cl = 0;
-                        string[] lines = req.Split('\n');
-                        foreach (string l in lines)
+                        // body = 纯 base64 图片数据
+                        string b64 = body.Trim();
+                        byte[] img = null;
+                        try { img = Convert.FromBase64String(b64); }
+                        catch { }
+                        if (img != null && img.Length > 100)
                         {
-                            if (l.ToLower().StartsWith("content-length:"))
-                            {
-                                int.TryParse(l.Substring(15).Trim(), out cl);
-                            }
+                            string tmp = Path.Combine(Path.GetTempPath(),
+                                "phoneimg_" + Environment.TickCount + ".jpg");
+                            File.WriteAllBytes(tmp, img);
+                            EnqueueOp(new PhoneOp { ImagePath = tmp }, phoneSeq);
+                            WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "ok");
                         }
-                        string body = "";
-                        if (cl > 0 && cl < 200000)
+                        else
                         {
-                            int headEnd = req.IndexOf("\r\n\r\n");
-                            int already = req.Length - (headEnd + 4);
-                            byte[] buf = new byte[cl];
-                            int got = already > 0 ? Math.Min(already, cl) : 0;
-                            if (headEnd >= 0 && already > 0)
-                            {
-                                string tail = req.Substring(headEnd + 4);
-                                byte[] tb = Encoding.UTF8.GetBytes(tail);
-                                Array.Copy(tb, buf, Math.Min(tb.Length, cl));
-                            }
-                            while (got < cl)
-                            {
-                                int r = ns.Read(buf, got, cl - got);
-                                if (r <= 0) { break; }
-                                got += r;
-                            }
-                            body = Encoding.UTF8.GetString(buf, 0, got);
+                            WriteResponse(ns, 400, "Bad Request", "text/plain; charset=utf-8", "bad image");
                         }
-                        int phoneSeq = 0;
-                        int.TryParse(ExtractFormValue(body, "s"), out phoneSeq);
+                    }
+                    else if (method == "POST")
+                    {
+                        // /type?t=token&s=seq：body 形如 t=<urlencoded文本>（实时输入）
+                        //                      或 d=<退格数>（手机退格键）
                         int dels = 0;
                         int.TryParse(ExtractFormValue(body, "d"), out dels);
                         if (dels > 0)
@@ -318,27 +312,37 @@ namespace CustomToolbar2
             }
         }
 
-        // 极简 HTTP 读取：读到头结束 + Content-Length body
+        // 极简 HTTP 读取：读头 + 按 Content-Length 动态扩容读 body（支持图片上传的大 body）
         private static string ReadAll(NetworkStream ns)
         {
             byte[] buf = new byte[65536];
             int total = 0;
-            while (total < buf.Length)
+            int headerEnd = -1;
+            int contentLen = -1;
+            while (true)
             {
+                if (headerEnd >= 0 && contentLen >= 0 && total >= headerEnd + 4 + contentLen) { break; }
+                if (total >= buf.Length) { Array.Resize(ref buf, buf.Length * 2); }
                 int r = ns.Read(buf, total, buf.Length - total);
                 if (r <= 0) { break; }
                 total += r;
-                string soFar = Encoding.UTF8.GetString(buf, 0, total);
-                int hEnd = soFar.IndexOf("\r\n\r\n");
-                if (hEnd > 0)
+                if (headerEnd < 0)
                 {
-                    int cl = 0;
-                    string[] ls = soFar.Substring(0, hEnd).Split('\n');
-                    foreach (string l in ls)
+                    int probe = Math.Min(total, 32768);
+                    string soFar = Encoding.ASCII.GetString(buf, 0, probe);
+                    int he = soFar.IndexOf("\r\n\r\n");
+                    if (he > 0)
                     {
-                        if (l.ToLower().StartsWith("content-length:")) { int.TryParse(l.Substring(15).Trim(), out cl); }
+                        headerEnd = he;
+                        string[] ls = soFar.Substring(0, he).Split('\n');
+                        foreach (string l in ls)
+                        {
+                            if (l.ToLower().StartsWith("content-length:")) { int.TryParse(l.Substring(15).Trim(), out contentLen); }
+                        }
+                        if (contentLen < 0 || contentLen > 8388608) { contentLen = 0; }   // 上限 8MB
+                        int need = headerEnd + 4 + contentLen;
+                        if (buf.Length < need + 64) { Array.Resize(ref buf, need + 64); }
                     }
-                    if (total >= hEnd + 4 + cl) { break; }
                 }
             }
             return Encoding.UTF8.GetString(buf, 0, total);
@@ -399,36 +403,58 @@ namespace CustomToolbar2
         {
             // 实时输入 JS：input/composition 事件 → 计算增量（新增文本/退格数）→ 串行队列
             // POST /type；每 400ms 轮询 /state，PC 端选区代数变化 → 清空输入框（会话结束）
+            // 图片：file 控件 → canvas 缩放（最长边 1200px，JPEG）→ POST /image（base64）
             return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
                 "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<style>body{font-family:sans-serif;margin:14px;background:#f6f6f6}" +
-                "textarea{width:100%;height:170px;font-size:16px;box-sizing:border-box}" +
-                "h3{margin:10px 0;color:#333}small{color:#888}</style></head><body>" +
+                "textarea{width:100%;height:130px;font-size:16px;box-sizing:border-box}" +
+                "h3{margin:10px 0;color:#333}small{color:#888}" +
+                ".btn{display:inline-block;padding:10px 16px;margin:8px 4px 0 0;font-size:15px;" +
+                "color:#fff;background:#" + _accent + ";border:none;border-radius:8px;text-align:center}" +
+                ".btn2{background:#777}" +
+                "input[type=file]{display:none}</style></head><body>" +
                 "<h3>输入文字（实时插入光标处）</h3>" +
-                "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\"></textarea>" +
-                "<small>电脑上移动光标后，这里会自动清空并切换到新位置</small>" +
+                "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\"></textarea><br>" +
+                "<label class=\"btn\" for=\"pic\">插入图片</label>" +
+                "<input type=\"file\" id=\"pic\" accept=\"image/*\">" +
+                "<div id=\"stat\" style=\"margin-top:8px;color:#888;font-size:13px\">电脑上移动光标后，这里会自动清空并切换到新位置</div>" +
                 "<script>" +
                 "var token=\"" + _token + "\";var seq=" + SelectionSeq + ";var last=\"\";" +
                 "var composing=false;var queue=[];var sending=false;" +
-                "var ta=document.getElementById(\"ta\");" +
+                "var ta=document.getElementById(\"ta\");var stat=document.getElementById(\"stat\");" +
                 "function pump(){if(sending||queue.length===0)return;sending=true;" +
-                "var b=queue.shift();var x=new XMLHttpRequest();" +
-                "x.open(\"POST\",\"/type?t=\"+token,true);" +
-                "x.onload=x.onerror=function(){sending=false;pump();};x.send(b);}" +
-                "function enqueue(b){queue.push(b);pump();}" +
+                "var op=queue.shift();var x=new XMLHttpRequest();" +
+                "x.open(\"POST\",\"/\"+op.path+\"?t=\"+token+\"&s=\"+seq,true);" +
+                "x.onload=x.onerror=function(){sending=false;if(op.done)op.done();pump();};x.send(op.body);}" +
+                "function enqueue(path,body,done){queue.push({path:path,body:body,done:done});pump();}" +
                 "function handleInput(){var cur=ta.value;var common=0;var mx=Math.min(last.length,cur.length);" +
                 "while(common<mx&&last.charCodeAt(common)===cur.charCodeAt(common))common++;" +
                 "var dels=last.length-common;var added=cur.substring(common);last=cur;" +
-                "if(dels>0)enqueue(\"d=\"+dels+\"&s=\"+seq);" +
-                "if(added)enqueue(\"t=\"+encodeURIComponent(added)+\"&s=\"+seq);}" +
+                "if(dels>0)enqueue(\"type\",\"d=\"+dels);" +
+                "if(added)enqueue(\"type\",\"t=\"+encodeURIComponent(added));}" +
                 "ta.addEventListener(\"compositionstart\",function(){composing=true;});" +
                 "ta.addEventListener(\"compositionend\",function(){composing=false;handleInput();});" +
                 "ta.addEventListener(\"input\",function(){if(!composing)handleInput();});" +
+                "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
+                "var f=this.files[0];this.value=\"\";if(!f)return;" +
+                "var st=stat;stat.textContent=\"图片处理中…\";" +
+                "var img=new Image();" +
+                "img.onload=function(){var max=1200;var w=img.width,h=img.height;" +
+                "var sc=Math.min(1,max/Math.max(w,h));" +
+                "var c=document.createElement(\"canvas\");" +
+                "c.width=Math.round(w*sc);c.height=Math.round(h*sc);" +
+                "c.getContext(\"2d\").drawImage(img,0,0,c.width,c.height);" +
+                "var b64=c.toDataURL(\"image/jpeg\",0.85).split(\",\")[1];" +
+                "stat.textContent=\"图片上传中…\";" +
+                "enqueue(\"image\",b64,function(){stat.textContent=\"✓ 图片已插入文档\";});};" +
+                "img.onerror=function(){stat.textContent=\"图片读取失败\";};" +
+                "img.src=URL.createObjectURL(f);});" +
                 "setInterval(function(){var x=new XMLHttpRequest();" +
                 "x.open(\"GET\",\"/state?t=\"+token,true);" +
                 "x.onload=function(){var m=x.responseText.split(\"=\");" +
                 "if(m[0]===\"seq\"){var s=parseInt(m[1],10);" +
-                "if(s!==seq){seq=s;ta.value=\"\";last=\"\";queue=[];}}};x.send();},400);" +
+                "if(s!==seq){seq=s;ta.value=\"\";last=\"\";queue=[];" +
+                "stat.textContent=\"光标已移动，切换到新位置\";}}};x.send();},400);" +
                 "</script></body></html>";
         }
 
@@ -477,18 +503,30 @@ namespace CustomToolbar2
     internal sealed class PhoneInputForm : Form
     {
         private readonly Label _urlLabel;
+        private readonly string _url;
 
-        public PhoneInputForm(string ip, int port, string token, string accent, Bitmap qr)
+        public PhoneInputForm(string ip, int port, string token, string accent, Bitmap qr, Point anchor)
         {
             Text = "手机扫码输入";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(360, 430);
+            StartPosition = FormStartPosition.Manual;
+            ClientSize = new Size(360, 470);
+            _url = "http://" + ip + ":" + port + "/?t=" + token;
+
+            // 出现在工具栏按钮下方（锚点 = 点击按钮瞬间的鼠标位置），并裁剪到屏幕工作区内
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            int x = anchor.X - 40;
+            int y = anchor.Y + 34;
+            if (x + ClientSize.Width > wa.Right) { x = wa.Right - ClientSize.Width; }
+            if (y + ClientSize.Height > wa.Bottom) { y = wa.Bottom - ClientSize.Height; }
+            if (x < wa.Left) { x = wa.Left; }
+            if (y < wa.Top) { y = wa.Top; }
+            Location = new Point(x, y);
 
             Label tip = new Label();
-            tip.Text = "用手机扫码，或手动输入网址";
+            tip.Text = "用手机扫码，或手动输入网址（点击下方网址可复制）";
             tip.SetBounds(16, 12, 328, 20);
             Controls.Add(tip);
 
@@ -499,14 +537,33 @@ namespace CustomToolbar2
             Controls.Add(pb);
 
             _urlLabel = new Label();
-            _urlLabel.Text = "http://" + ip + ":" + port + "/?t=" + token;
+            _urlLabel.Text = _url;
             _urlLabel.Font = new Font(FontFamily.GenericMonospace, 9f);
             _urlLabel.SetBounds(16, 286, 328, 40);
+            _urlLabel.Cursor = Cursors.Hand;
+            _urlLabel.Click += new EventHandler(delegate(object s, EventArgs e)
+            {
+                try
+                {
+                    Clipboard.SetText(_url);
+                    _urlLabel.Text = "✓ 已复制到剪贴板";
+                    var t = new System.Windows.Forms.Timer();
+                    t.Interval = 1500;
+                    t.Tick += new EventHandler(delegate(object s2, EventArgs e2)
+                    {
+                        t.Stop();
+                        t.Dispose();
+                        _urlLabel.Text = _url;
+                    });
+                    t.Start();
+                }
+                catch { }
+            });
             Controls.Add(_urlLabel);
 
             Button closeBtn = new Button();
             closeBtn.Text = "关闭并停止服务";
-            closeBtn.SetBounds(16, 350, 328, 36);
+            closeBtn.SetBounds(16, 390, 328, 36);
             closeBtn.Click += new EventHandler(delegate(object s, EventArgs e) { Close(); });
             Controls.Add(closeBtn);
 

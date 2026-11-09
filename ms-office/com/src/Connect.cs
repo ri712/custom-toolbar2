@@ -1525,6 +1525,8 @@ namespace CustomToolbar2
                 string accent = "2B579A";                        // Word / WPS 文字 → 蓝
                 if (mHost.Kind == HostKind.Excel) { accent = "217346"; }        // Excel / WPS 表格 → 绿
                 if (mHost.Kind == HostKind.PowerPoint) { accent = "D24726"; }   // PPT / WPS 演示 → 橙
+                // 点击按钮瞬间的鼠标位置 ≈ 按钮位置 → 弹窗出现在按钮下方
+                PhoneInput.SetAnchor(Cursor.Position);
                 string err = PhoneInput.Start(accent);
                 if (err != null)
                 {
@@ -1563,7 +1565,16 @@ namespace CustomToolbar2
                 {
                     // op 发起后用户又移动了光标 → 代数已变 → 这条过期丢弃
                     if (op.Seq != PhoneInput.SelectionSeq) { continue; }
-                    if (op.Text != null)
+                    if (op.ImagePath != null)
+                    {
+                        // 图片插入走对象模型（主线程直接调用，可撤销）
+                        if (mHost.InsertImage(op.ImagePath))
+                        {
+                            applied++;
+                            try { File.Delete(op.ImagePath); } catch { }   // 已嵌入文档，临时文件清理
+                        }
+                    }
+                    else if (op.Text != null)
                     {
                         string t = op.Text;
                         if (mHost.Kind == HostKind.Excel)

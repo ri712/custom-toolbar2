@@ -62,6 +62,14 @@ namespace CustomToolbar2
             return false;
         }
 
+        // 手机扫码输入：把本地图片文件插入到当前光标/选区处（2026-11-09）。
+        // 三宿主用各自的对象模型（可撤销）；插入后若宽度过大按上限等比缩小。
+        // 返回 false 表示插入失败（宿主异常，已写日志）。
+        public virtual bool InsertImage(string imagePath)
+        {
+            return false;
+        }
+
         // 宿主是否处于「忙」状态（模态对话框 / 编辑中等），2026-11-02。
         // 🔴 背景：Excel 打开「设置单元格格式」等模态对话框时，150ms 轮询的
         //    任何 COM 调用（GetEnabledMso、Selection、Saved……）都会让 Excel
@@ -164,6 +172,39 @@ namespace CustomToolbar2
         {
             // Excel：ActiveWorkbook 无工作簿时抛异常 → false（置灰）
             try { return !app.ActiveWorkbook.Saved; } catch { return false; }
+        }
+        public override bool InsertImage(string imagePath)
+        {
+            try
+            {
+                // 锚定当前选区左上角；失败/多选区回退到工作表原点
+                float left = 0f, top = 0f;
+                try
+                {
+                    Excel.Range sel = app.Selection as Excel.Range;
+                    if (sel != null) { left = (float)sel.Left; top = (float)sel.Top; }
+                }
+                catch { }
+                // Excel 的 AddPicture 需要显式宽高（点）：按图片像素 × 0.75 换算，上限 400pt
+                float w = 300f, h = 225f;
+                try
+                {
+                    using (System.Drawing.Image im = System.Drawing.Image.FromFile(imagePath))
+                    {
+                        w = im.Width * 0.75f;
+                        h = im.Height * 0.75f;
+                        if (w > 400f) { h = h * 400f / w; w = 400f; }
+                    }
+                }
+                catch { }
+                Excel.Shape sh = (app.ActiveSheet as Excel.Worksheet).Shapes.AddPicture(
+                    imagePath, Microsoft.Office.Core.MsoTriState.msoFalse,
+                    Microsoft.Office.Core.MsoTriState.msoTrue, left, top, w, h);
+                try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
+                Connect.Log("InsertImage(excel) ok: " + imagePath);
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("InsertImage(excel) failed: " + ex.Message); return false; }
         }
         public override bool IsBusy()
         {
@@ -474,6 +515,20 @@ namespace CustomToolbar2
             // Word：ActiveDocument 无文档/多文档态异常 → false（置灰）
             try { return !app.ActiveDocument.Saved; } catch { return false; }
         }
+        public override bool InsertImage(string imagePath)
+        {
+            try
+            {
+                // 光标处内联插入；可撤销（Ctrl+Z）
+                object miss = System.Reflection.Missing.Value;
+                object link = false, save = true;
+                Word.InlineShape sh = app.Selection.InlineShapes.AddPicture(imagePath, ref link, ref save, ref miss);
+                try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
+                Connect.Log("InsertImage(word) ok: " + imagePath);
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("InsertImage(word) failed: " + ex.Message); return false; }
+        }
 
         public override bool TryGetSelectedAmount(out decimal value)
         {
@@ -672,6 +727,21 @@ namespace CustomToolbar2
             // PPT：Saved 是 MsoTriState 枚举（不是 bool，Word/Excel 的才是）；
             // msoTrue=-1、msoFalse=0，按 int != 0 判断对非标准返回值也稳健
             try { return ((int)app.ActivePresentation.Saved) != 0; } catch { return false; }
+        }
+        public override bool InsertImage(string imagePath)
+        {
+            try
+            {
+                // 当前幻灯片居中插入（宽高 -1 = 按原图尺寸），可撤销
+                object miss = System.Reflection.Missing.Value;
+                Ppt.Shape sh = app.ActiveWindow.Selection.SlideRange.Shapes.AddPicture(
+                    imagePath, Microsoft.Office.Core.MsoTriState.msoFalse,
+                    Microsoft.Office.Core.MsoTriState.msoTrue, -1f, -1f, -1f, -1f);
+                try { if (sh.Width > 500) { sh.Height = sh.Height * 500f / sh.Width; sh.Width = 500f; } } catch { }
+                Connect.Log("InsertImage(ppt) ok: " + imagePath);
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("InsertImage(ppt) failed: " + ex.Message); return false; }
         }
 
         public override bool TryGetSelectedAmount(out decimal value)
