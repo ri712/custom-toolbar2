@@ -1542,7 +1542,18 @@ namespace CustomToolbar2
         }
 
         private bool _phoneSeen;
+        private string _phoneLastAddr;         // Excel：上次检测到的选区地址（换格检测）
 
+        // Excel 选区地址（供换格检测；拿不到返回 null）
+        private Excel.Range appExcelSel()
+        {
+            try { return appExcel().Selection as Excel.Range; } catch { return null; }
+        }
+
+        private Microsoft.Office.Interop.Excel.Application appExcel()
+        {
+            return ((ExcelHost)mHost).App;
+        }
         // 手机会话的虚拟光标状态（在「会话文本流」中的位置；模拟输入后宿主光标停在此处）
         private static int _phoneSessionLen;   // 会话已插入的字符总数
         private static int _phoneVirtualPos;   // 虚拟光标位置（0..sessionLen）
@@ -1606,6 +1617,24 @@ namespace CustomToolbar2
         {
             try
             {
+                // Excel：轮询检测选中单元格变化（部分宿主的 SheetSelectionChange 事件
+                // 不可靠）—— 换格即重置会话并递增代数，让手机清空后跟随新格
+                if (mHost.Kind == HostKind.Excel)
+                {
+                    string addr = "";
+                    try
+                    {
+                        Excel.Range sel = appExcelSel();
+                        if (sel != null) { addr = sel.Address; }
+                    }
+                    catch { }
+                    if (_phoneLastAddr != null && addr != _phoneLastAddr)
+                    {
+                        mHost.ResetPhoneSession();
+                        PhoneInput.BumpSelectionSeq();      // 手机清空，切换到新格
+                    }
+                    if (addr.Length > 0) { _phoneLastAddr = addr; }
+                }
                 List<PhoneInput.PhoneOp> ops = PhoneInput.TakeOps();
                 if (ops == null || ops.Count == 0) { return; }
                 ops = MergeOps(ops);

@@ -106,6 +106,7 @@ namespace CustomToolbar2
     internal sealed class ExcelHost : HostAdapter
     {
         private readonly Excel.Application app;
+        internal Excel.Application App { get { return app; } }   // 手机换格检测用
 
         public ExcelHost(Excel.Application a) { app = a; Kind = HostKind.Excel; }
         public override bool IsSheet { get { return true; } }
