@@ -407,7 +407,8 @@ namespace CustomToolbar2
             return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
                 "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<style>body{font-family:sans-serif;margin:14px;background:#f6f6f6}" +
-                "textarea{width:100%;height:130px;font-size:16px;box-sizing:border-box}" +
+                "textarea{width:100%;height:130px;font-size:16px;box-sizing:border-box;" +
+                "border:2px solid #" + _accent + ";border-radius:8px;padding:8px;outline:none}" +
                 "h3{margin:10px 0;color:#333}small{color:#888}" +
                 ".btn{display:inline-block;padding:10px 16px;margin:8px 4px 0 0;font-size:15px;" +
                 "color:#fff;background:#" + _accent + ";border:none;border-radius:8px;text-align:center}" +
