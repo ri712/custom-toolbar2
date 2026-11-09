@@ -34,10 +34,12 @@ namespace CustomToolbar2
         // 待执行操作：HTTP 线程入队 → Connect 主线程 150ms 轮询取走执行
         internal sealed class PhoneOp
         {
-            public string Text;          // null = 退格操作
-            public int Backspaces;
-            public string ImagePath;     // 非空 = 插入本地图片文件
-            public int Seq;              // 手机端发起时的选区代数（过期则丢弃）
+            public int Del;           // 退格数（删除会话流中 Pos..Pos+Del 的字符）
+            public string Insert;     // 插入文本（null/空 = 无插入）
+            public int Pos;           // 会话文本流中的变更位置
+            public bool MoveOnly;     // 仅移动虚拟光标（手机端点击定位）
+            public string ImagePath;  // 非空 = 插入本地图片文件
+            public int Seq;           // 手机端发起时的选区代数（过期则丢弃）
         }
 
         private static readonly object _opLock = new object();
@@ -274,23 +276,26 @@ namespace CustomToolbar2
                     }
                     else if (method == "POST")
                     {
-                        // /type?t=token&s=seq：body 形如 t=<urlencoded文本>（实时输入）
-                        //                      或 d=<退格数>（手机退格键）
+                        // /type?t=token&s=seq：body 形如 d=<退格数>&p=<位置>&t=<urlencoded文本>
+                        //（实时输入的增量：在会话文本流的 p 处删 d 个字符再插入 t）
                         int dels = 0;
                         int.TryParse(ExtractFormValue(body, "d"), out dels);
-                        if (dels > 0)
+                        int pos = 0;
+                        int.TryParse(ExtractFormValue(body, "p"), out pos);
+                        string text = UrlDecode(ExtractFormValue(body, "t"));
+                        if (dels > 0 || (text != null && text.Length > 0))
                         {
-                            EnqueueOp(new PhoneOp { Backspaces = dels }, phoneSeq);
-                        }
-                        else
-                        {
-                            string text = UrlDecode(ExtractFormValue(body, "t"));
-                            if (text.Length > 0)
-                            {
-                                EnqueueOp(new PhoneOp { Text = text }, phoneSeq);
-                            }
+                            EnqueueOp(new PhoneOp { Del = dels, Insert = text, Pos = pos }, phoneSeq);
                         }
                         // XHR 请求不导航，响应体无意义
+                        WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "ok");
+                    }
+                    else if (method == "GET" && path.IndexOf("/cursor") == 0)
+                    {
+                        // 手机端在输入框内点击/拖动光标（无文本变化）→ 同步虚拟光标位置
+                        int pos = 0;
+                        int.TryParse(ExtractFormValue(path, "p"), out pos);
+                        EnqueueOp(new PhoneOp { MoveOnly = true, Pos = pos }, phoneSeq);
                         WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "ok");
                     }
                     else if (path.IndexOf("/state") == 0)
@@ -401,9 +406,10 @@ namespace CustomToolbar2
 
         private static string BuildPage()
         {
-            // 实时输入 JS：input/composition 事件 → 计算增量（新增文本/退格数）→ 串行队列
-            // POST /type；每 400ms 轮询 /state，PC 端选区代数变化 → 清空输入框（会话结束）
-            // 图片：file 控件 → canvas 缩放（最长边 1200px，JPEG）→ POST /image（base64）
+            // 实时输入 JS：input/composition 事件 → 增量（变更位置 p + 退格数 d + 新文本 t）
+            // → 串行队列 POST /type；光标移动（selectionchange）→ POST /cursor；
+            // 每 400ms 轮询 /state，PC 端选区代数变化 → 清空输入框（会话结束）。
+            // 回车被拦截（网页上不出现换行）；粘贴带换行时自动剥除。
             return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
                 "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<style>body{font-family:sans-serif;margin:14px;background:#f6f6f6}" +
@@ -412,7 +418,6 @@ namespace CustomToolbar2
                 "h3{margin:10px 0;color:#333}small{color:#888}" +
                 ".btn{display:inline-block;padding:10px 16px;margin:8px 4px 0 0;font-size:15px;" +
                 "color:#fff;background:#" + _accent + ";border:none;border-radius:8px;text-align:center}" +
-                ".btn2{background:#777}" +
                 "input[type=file]{display:none}</style></head><body>" +
                 "<h3>输入文字（实时插入光标处）</h3>" +
                 "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\"></textarea><br>" +
@@ -428,17 +433,31 @@ namespace CustomToolbar2
                 "x.open(\"POST\",\"/\"+op.path+\"?t=\"+token+\"&s=\"+seq,true);" +
                 "x.onload=x.onerror=function(){sending=false;if(op.done)op.done();pump();};x.send(op.body);}" +
                 "function enqueue(path,body,done){queue.push({path:path,body:body,done:done});pump();}" +
-                "function handleInput(){var cur=ta.value.replace(/\\r?\\n/g,'');var common=0;var mx=Math.min(last.length,cur.length);" +
+                "function handleInput(){" +
+                "var raw=ta.value;var cur=raw.replace(/\\r?\\n/g,'');" +
+                "if(raw!==cur){ta.value=cur;}" +
+                "var common=0;var mx=Math.min(last.length,cur.length);" +
                 "while(common<mx&&last.charCodeAt(common)===cur.charCodeAt(common))common++;" +
                 "var dels=last.length-common;var added=cur.substring(common);last=cur;" +
-                "if(dels>0)enqueue(\"type\",\"d=\"+dels);" +
-                "if(added)enqueue(\"type\",\"t=\"+encodeURIComponent(added));}" +
+                "if(dels>0||added)enqueue(\"type\",\"d=\"+dels+\"&p=\"+common+\"&t=\"+encodeURIComponent(added));}" +
+                "ta.addEventListener(\"keydown\",function(e){if(e.key===\"Enter\")e.preventDefault();});" +
                 "ta.addEventListener(\"compositionstart\",function(){composing=true;});" +
                 "ta.addEventListener(\"compositionend\",function(){composing=false;handleInput();});" +
                 "ta.addEventListener(\"input\",function(){if(!composing)handleInput();});" +
+                "var selT=null;" +
+                "document.addEventListener(\"selectionchange\",function(){" +
+                "if(document.activeElement!==ta||composing)return;" +
+                "if(selT)clearTimeout(selT);" +
+                "selT=setTimeout(function(){enqueue(\"cursor\",\"p=\"+ta.selectionStart);},250);});" +
+                "setInterval(function(){var x=new XMLHttpRequest();" +
+                "x.open(\"GET\",\"/state?t=\"+token,true);" +
+                "x.onload=function(){var m=x.responseText.split(\"=\");" +
+                "if(m[0]===\"seq\"){var s=parseInt(m[1],10);" +
+                "if(s!==seq){seq=s;ta.value=\"\";last=\"\";queue=[];" +
+                "stat.textContent=\"光标已移动，切换到新位置\";}}};x.send();},400);" +
                 "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
                 "var f=this.files[0];this.value=\"\";if(!f)return;" +
-                "var st=stat;stat.textContent=\"图片处理中…\";" +
+                "stat.textContent=\"图片处理中…\";" +
                 "var img=new Image();" +
                 "img.onload=function(){var max=1200;var w=img.width,h=img.height;" +
                 "var sc=Math.min(1,max/Math.max(w,h));" +
@@ -447,15 +466,9 @@ namespace CustomToolbar2
                 "c.getContext(\"2d\").drawImage(img,0,0,c.width,c.height);" +
                 "var b64=c.toDataURL(\"image/jpeg\",0.85).split(\",\")[1];" +
                 "stat.textContent=\"图片上传中…\";" +
-                "enqueue(\"image\",b64,function(){stat.textContent=\"✓ 图片已插入文档\";});};" +
+                "enqueue(\"image\",b64,function(){stat.textContent=\"\u2713 图片已插入文档\";});};" +
                 "img.onerror=function(){stat.textContent=\"图片读取失败\";};" +
                 "img.src=URL.createObjectURL(f);});" +
-                "setInterval(function(){var x=new XMLHttpRequest();" +
-                "x.open(\"GET\",\"/state?t=\"+token,true);" +
-                "x.onload=function(){var m=x.responseText.split(\"=\");" +
-                "if(m[0]===\"seq\"){var s=parseInt(m[1],10);" +
-                "if(s!==seq){seq=s;ta.value=\"\";last=\"\";queue=[];" +
-                "stat.textContent=\"光标已移动，切换到新位置\";}}};x.send();},400);" +
                 "</script></body></html>";
         }
 

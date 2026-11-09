@@ -1543,6 +1543,10 @@ namespace CustomToolbar2
 
         private bool _phoneSeen;
 
+        // 手机会话的虚拟光标状态（在「会话文本流」中的位置；模拟输入后宿主光标停在此处）
+        private static int _phoneSessionLen;   // 会话已插入的字符总数
+        private static int _phoneVirtualPos;   // 虚拟光标位置（0..sessionLen）
+
         // 宿主选区/光标变化（用户键盘/鼠标移动）事件回调：递增手机会话代数 + 常规刷新
         private void OnHostSelectionChanged()
         {
@@ -1550,7 +1554,24 @@ namespace CustomToolbar2
             RefreshAll();
         }
 
-        // 主线程轮询里消费手机端实时输入的操作队列（文本/退格）
+        // 线程池内：把虚拟光标从当前位置移动到 target（模拟方向键）
+        private void MoveVirtualInPool(bool excel, int target)
+        {
+            // Excel：F2 后光标停在单元格内容末尾；Word/PPT：从上次位置继续。
+            // 两者都用「当前位置 → 目标」的方向键步进（中文一次一个字符）。
+            while (_phoneVirtualPos > target)
+            {
+                Typing.PressVirtualKey(0x25);      // ←
+                _phoneVirtualPos--;
+            }
+            while (_phoneVirtualPos < target)
+            {
+                Typing.PressVirtualKey(0x27);      // →
+                _phoneVirtualPos++;
+            }
+        }
+
+        // 主线程轮询里消费手机端实时输入的操作队列（文本/退格/光标移动/图片）
         private void TryConsumePhoneOps()
         {
             try
@@ -1559,72 +1580,63 @@ namespace CustomToolbar2
                 if (ops == null || ops.Count == 0) { return; }
                 PhoneInput.BringHostToFront();
                 // 模拟输入本身也会触发选区事件 —— 抑制窗内不递增代数（避免误清空手机输入框）
-                PhoneInput.SuppressBump(ops.Count * 40 + 500);
+                PhoneInput.SuppressBump(ops.Count * 60 + 800);
+                bool excel = mHost.Kind == HostKind.Excel;
                 int applied = 0;
+                Defer.Run(delegate()
+                {
+                    bool expired = false;
+                    if (excel) { Typing.PressVirtualKey(0x71); }   // F2 进入单元格编辑（光标到末尾）
+                    foreach (PhoneInput.PhoneOp op in ops)
+                    {
+                        // op 发起后用户又移动了光标 → 代数已变 → 会话重置，这条过期丢弃
+                        if (op.Seq != PhoneInput.SelectionSeq)
+                        {
+                            expired = true;
+                            continue;
+                        }
+                        if (op.ImagePath != null)
+                        {
+                            // 图片插入走对象模型 —— 必须主线程，先结束 Excel 编辑态
+                            break;
+                        }
+                        if (op.MoveOnly)
+                        {
+                            MoveVirtualInPool(excel, op.Pos);
+                            continue;
+                        }
+                        // 移动到删除区右端
+                        MoveVirtualInPool(excel, op.Pos + op.Del);
+                        // 退格
+                        for (int k = 0; k < op.Del; k++) { Typing.PressVirtualKey(0x08); }
+                        // 插入
+                        if (op.Insert != null && op.Insert.Length > 0)
+                        {
+                            Typing.TypeUnicode(op.Insert);
+                        }
+                        _phoneSessionLen += (op.Insert == null ? 0 : op.Insert.Length) - op.Del;
+                        if (_phoneSessionLen < 0) { _phoneSessionLen = 0; }
+                        applied++;
+                    }
+                    if (excel) { Typing.PressVirtualKey(0x0D); }   // Enter 确认单元格
+                    if (expired)
+                    {
+                        _phoneSessionLen = 0;
+                        _phoneVirtualPos = 0;                      // 会话重置（新光标位置起）
+                    }
+                    if (applied > 0) { Connect.Log("phone ops applied: " + applied); }
+                }, 50);
+                // 图片（对象模型）必须在主线程：从批次里摘出单独处理
                 foreach (PhoneInput.PhoneOp op in ops)
                 {
-                    // op 发起后用户又移动了光标 → 代数已变 → 这条过期丢弃
-                    if (op.Seq != PhoneInput.SelectionSeq) { continue; }
                     if (op.ImagePath != null)
                     {
-                        // 图片插入走对象模型（主线程直接调用，可撤销）
                         if (mHost.InsertImage(op.ImagePath))
                         {
-                            applied++;
-                            try { File.Delete(op.ImagePath); } catch { }   // 已嵌入文档，临时文件清理
+                            try { File.Delete(op.ImagePath); } catch { }
                         }
-                    }
-                    else if (op.Text != null)
-                    {
-                        string t = op.Text;
-                        if (mHost.Kind == HostKind.Excel)
-                        {
-                            // Excel：多行降级为空格（单元格内换行需要 Alt+Enter 序列，v1 简化）
-                            t = t.Replace("\r\n", " ").Replace('\n', ' ');
-                        }
-                        else
-                        {
-                            t = t.Replace("\r\n", "\r").Replace('\n', '\r');
-                        }
-                        mHost.InsertSymbol(t);
-                        applied++;
-                    }
-                    else if (op.Backspaces > 0)
-                    {
-                        if (mHost.Kind == HostKind.Excel)
-                        {
-                            // Excel 非编辑态退格会清空整个单元格 —— 线程池注入 F2(编辑) → 退格 → Enter
-                            Defer.Run(delegate()
-                            {
-                                Typing.PressVirtualKey(0x71);            // F2
-                                Defer.Run(delegate()
-                                {
-                                    for (int k = 0; k < op.Backspaces; k++)
-                                    {
-                                        Typing.PressVirtualKey(0x08);    // Backspace
-                                    }
-                                    Defer.Run(delegate()
-                                    {
-                                        Typing.PressVirtualKey(0x0D);    // Enter 确认
-                                    }, 220);
-                                }, 220);
-                            }, 50);
-                        }
-                        else
-                        {
-                            // Word/PPT：文档编辑态天然接受退格键（线程池延迟注入）
-                            Defer.Run(delegate()
-                            {
-                                for (int k = 0; k < op.Backspaces; k++)
-                                {
-                                    Typing.PressVirtualKey(0x08);
-                                }
-                            }, 50);
-                        }
-                        applied++;
                     }
                 }
-                if (applied > 0) { Log("phone ops applied: " + applied); }
             }
             catch (Exception ex) { Log("TryConsumePhoneOps failed: " + ex.Message); }
         }
