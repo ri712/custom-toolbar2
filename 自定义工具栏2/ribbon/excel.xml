@@ -10,6 +10,7 @@
           <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
           <button id="cmdFileOpen" label="打开" onAction="OnMso" tag="FileOpen"/>
           <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" onAction="OnMso" tag="FileSave"/>
+          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
           <!-- 打印/预览（2026-10-24）：与 Word 统一。WPS 表格的 FilePrintPreview 不可靠，
                改走 OnPrintPreview → Excel VBA 的 ActiveSheet.PrintPreview。 -->
           <button id="cmdFilePrintPreview" label="打印/预览" onAction="OnPrintPreview"/>

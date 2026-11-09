@@ -70,6 +70,7 @@ $srcs = @(
     (Join-Path $base 'com\src\Hosts.cs'),
     (Join-Path $base 'com\src\Symbols.cs'),
     (Join-Path $base 'com\src\Typing.cs'),
+    (Join-Path $base 'com\src\PhoneInput.cs'),
     $verFile
 )
 $ribbon = @(
@@ -84,12 +85,14 @@ $outDir = Join-Path $base 'com\dist'
 if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Path $outDir -Force | Out-Null }
 $dll = Join-Path $outDir 'CustomToolbar2.dll'
 
+$qrcRef = Join-Path $base 'com\src\QRCoder.dll'
 $cargs = New-Object System.Collections.Generic.List[string]
 $cargs.AddRange([string[]]@(
     '/nologo', '/target:library', '/platform:anycpu', '/codepage:65001',
     "/out:$dll",
     "/r:$piaOffice", "/r:$piaExt", "/r:$piaStdole", "/r:$piaExcel", "/r:$piaWord", "/r:$piaPpt",
-    "/r:System.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:$vbasic"
+    "/r:System.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:$vbasic",
+    "/r:$qrcRef"
 ))
 foreach ($r in $ribbon) { $cargs.Add("/resource:$($r[0]),$($r[1])") }
 foreach ($s in $srcs) { $cargs.Add($s) }
@@ -129,6 +132,13 @@ if ($srcHash -ne $depHash) {
     return
 }
 L 'deploy verified by hash'
+
+# QRCoder.dll 运行时依赖（手机扫码输入功能）也要部署
+$qrcSrc = Join-Path $base 'com\src\QRCoder.dll'
+if (Test-Path $qrcSrc) {
+    Copy-Item $qrcSrc (Join-Path $appDir 'QRCoder.dll') -Force
+    L ('QRCoder.dll deployed = ' + (Get-Item (Join-Path $appDir 'QRCoder.dll')).Length + ' bytes')
+}
 
 # ---------------------------------------------------------------- ribbon XML -> 澶栭儴鏂囦欢
 $ribbonDir = Join-Path $appDir 'ribbon'
