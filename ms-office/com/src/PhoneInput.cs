@@ -69,9 +69,10 @@ namespace CustomToolbar2
 
         private static void EnqueueOp(PhoneOp op, int phoneSeq)
         {
-            // 手机 seq 与 PC 当前不一致 = 用户已在电脑上移动过光标 → 丢弃
-            if (phoneSeq != SelectionSeq) { return; }
-            op.Seq = SelectionSeq;
+            // 注意：这里**不做** seq 过期丢弃 —— 快速连续删除时，模拟退格引发的宿主
+            // 选区事件会陆续递增 seq，若按 seq 丢弃会导致队列中后续 op 被误杀（漏删）。
+            // 「电脑上移动光标后清空」由手机端轮询 /state 的 seq 机制独立保证。
+            op.Seq = phoneSeq;
             lock (_opLock) { _ops.Enqueue(op); }
         }
 

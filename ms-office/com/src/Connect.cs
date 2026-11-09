@@ -1571,6 +1571,38 @@ namespace CustomToolbar2
             }
         }
 
+        // 合并相邻碎片 op（快速打字/删除会产生大量 1 字符碎片）：
+        // 纯删除链（Pos 递减相邻）合并 Del；纯追加链（Pos 递增相邻）合并文本。
+        private List<PhoneInput.PhoneOp> MergeOps(List<PhoneInput.PhoneOp> ops)
+        {
+            List<PhoneInput.PhoneOp> merged = new List<PhoneInput.PhoneOp>();
+            foreach (PhoneInput.PhoneOp op in ops)
+            {
+                if (op.ImagePath != null) { merged.Add(op); continue; }
+                PhoneInput.PhoneOp last = merged.Count > 0 ? merged[merged.Count - 1] : null;
+                if (last != null && last.ImagePath == null && !last.MoveOnly && !op.MoveOnly)
+                {
+                    // 纯追加：last 在 pos 处插入 ins，op 接着在 pos+len 处插入 ins2
+                    if (last.Del == 0 && op.Del == 0 && last.Insert != null &&
+                        last.Pos + last.Insert.Length == op.Pos)
+                    {
+                        last.Insert += op.Insert;
+                        continue;
+                    }
+                    // 纯删除链：last 在 pos+del 处向左删 del 个，op 接着再向左删（位置相邻）
+                    if (op.Del > 0 && op.Insert != null && op.Insert.Length == 0 &&
+                        last.Insert != null && last.Insert.Length == 0 &&
+                        last.Pos == op.Pos + op.Del)
+                    {
+                        last.Del += op.Del;
+                        continue;
+                    }
+                }
+                merged.Add(op);
+            }
+            return merged;
+        }
+
         // 主线程轮询里消费手机端实时输入的操作队列（文本/退格/光标移动/图片）
         private void TryConsumePhoneOps()
         {
@@ -1578,6 +1610,7 @@ namespace CustomToolbar2
             {
                 List<PhoneInput.PhoneOp> ops = PhoneInput.TakeOps();
                 if (ops == null || ops.Count == 0) { return; }
+                ops = MergeOps(ops);
                 PhoneInput.BringHostToFront();
                 // 模拟输入本身也会触发选区事件 —— 抑制窗内不递增代数（避免误清空手机输入框）
                 PhoneInput.SuppressBump(ops.Count * 60 + 800);
@@ -1585,20 +1618,12 @@ namespace CustomToolbar2
                 int applied = 0;
                 Defer.Run(delegate()
                 {
-                    bool expired = false;
                     if (excel) { Typing.PressVirtualKey(0x71); }   // F2 进入单元格编辑（光标到末尾）
                     foreach (PhoneInput.PhoneOp op in ops)
                     {
-                        // op 发起后用户又移动了光标 → 代数已变 → 会话重置，这条过期丢弃
-                        if (op.Seq != PhoneInput.SelectionSeq)
-                        {
-                            expired = true;
-                            continue;
-                        }
                         if (op.ImagePath != null)
                         {
-                            // 图片插入走对象模型 —— 必须主线程，先结束 Excel 编辑态
-                            break;
+                            break;                                  // 图片走主线程，批次到此为止
                         }
                         if (op.MoveOnly)
                         {
@@ -1619,11 +1644,6 @@ namespace CustomToolbar2
                         applied++;
                     }
                     if (excel) { Typing.PressVirtualKey(0x0D); }   // Enter 确认单元格
-                    if (expired)
-                    {
-                        _phoneSessionLen = 0;
-                        _phoneVirtualPos = 0;                      // 会话重置（新光标位置起）
-                    }
                     if (applied > 0) { Connect.Log("phone ops applied: " + applied); }
                 }, 50);
                 // 图片（对象模型）必须在主线程：从批次里摘出单独处理
