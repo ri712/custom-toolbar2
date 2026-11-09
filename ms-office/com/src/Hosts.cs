@@ -70,6 +70,20 @@ namespace CustomToolbar2
             return false;
         }
 
+        // 手机实时输入：在「会话文本流」的 pos 处删 del 个字符、插入 text（2026-11-09）。
+        // 🔴 用对象模型直接编辑（不用模拟按键）—— 模拟退格/方向键在宿主忙时会被丢弃，
+        //    导致漏删/删错位置。会话锚（起点）在首个 op 时建立，seq 过期时 Reset。
+        // 返回 false 表示失败。
+        public virtual bool PhoneTextOp(int pos, int del, string text)
+        {
+            return false;
+        }
+
+        // 手机会话重置（用户在电脑上移动了光标 → 旧锚作废，下次 op 重新锚定）
+        public virtual void ResetPhoneSession()
+        {
+        }
+
         // 宿主是否处于「忙」状态（模态对话框 / 编辑中等），2026-11-02。
         // 🔴 背景：Excel 打开「设置单元格格式」等模态对话框时，150ms 轮询的
         //    任何 COM 调用（GetEnabledMso、Selection、Saved……）都会让 Excel
@@ -172,6 +186,44 @@ namespace CustomToolbar2
         {
             // Excel：ActiveWorkbook 无工作簿时抛异常 → false（置灰）
             try { return !app.ActiveWorkbook.Saved; } catch { return false; }
+        }
+
+        // 手机会话：锚定 ActiveCell，会话文本 = 格内容的追加部分
+        private Excel.Range _phoneCell;
+        private int _phoneBaseLen;
+
+        public override void ResetPhoneSession()
+        {
+            _phoneCell = null;
+            _phoneBaseLen = 0;
+        }
+
+        public override bool PhoneTextOp(int pos, int del, string text)
+        {
+            try
+            {
+                if (_phoneCell == null)
+                {
+                    Excel.Range sel = app.Selection as Excel.Range;
+                    if (sel == null) { return false; }
+                    _phoneCell = sel.Cells[1, 1] as Excel.Range;
+                    _phoneBaseLen = 0;
+                    try { _phoneBaseLen = (Convert.ToString(_phoneCell.Value) ?? "").Length; } catch { }
+                }
+                // 当前格内容字符串 → 在「原内容长 + pos」处删/插 → 写回
+                string cur = Convert.ToString(_phoneCell.Value) ?? "";
+                int at = _phoneBaseLen + pos;
+                if (at > cur.Length) { at = cur.Length; }
+                if (del > 0)
+                {
+                    if (at + del > cur.Length) { del = cur.Length - at; }
+                    if (del > 0) { cur = cur.Remove(at, del); }
+                }
+                if (!string.IsNullOrEmpty(text)) { cur = cur.Insert(Math.Min(at, cur.Length), text); }
+                _phoneCell.Value = cur;
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("PhoneTextOp(excel) failed: " + ex.Message); ResetPhoneSession(); return false; }
         }
         public override bool InsertImage(string imagePath)
         {
@@ -515,6 +567,40 @@ namespace CustomToolbar2
             // Word：ActiveDocument 无文档/多文档态异常 → false（置灰）
             try { return !app.ActiveDocument.Saved; } catch { return false; }
         }
+
+        // 手机会话：锚定会话起点在文档中的绝对字符位置（Range 坐标）
+        private int _phoneAnchorStart = -1;
+
+        public override void ResetPhoneSession()
+        {
+            _phoneAnchorStart = -1;
+        }
+
+        public override bool PhoneTextOp(int pos, int del, string text)
+        {
+            try
+            {
+                Word.Document doc = app.ActiveDocument;
+                if (_phoneAnchorStart < 0)
+                {
+                    _phoneAnchorStart = app.Selection.Start;   // 会话起点 = 当前光标
+                }
+                int s = _phoneAnchorStart + pos;
+                if (del > 0)
+                {
+                    int d = del;
+                    if (s + d > doc.Content.End) { d = doc.Content.End - s; }
+                    if (d > 0) { doc.Range(s, s + d).Delete(); }
+                }
+                if (!string.IsNullOrEmpty(text))
+                {
+                    Word.Range r = doc.Range(s, s);
+                    r.Text = text;                              // 折叠 Range 赋值 = 插入
+                }
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("PhoneTextOp(word) failed: " + ex.Message); ResetPhoneSession(); return false; }
+        }
         public override bool InsertImage(string imagePath)
         {
             try
@@ -727,6 +813,47 @@ namespace CustomToolbar2
             // PPT：Saved 是 MsoTriState 枚举（不是 bool，Word/Excel 的才是）；
             // msoTrue=-1、msoFalse=0，按 int != 0 判断对非标准返回值也稳健
             try { return ((int)app.ActivePresentation.Saved) != 0; } catch { return false; }
+        }
+
+        // 手机会话：锚定当前文本框（Shape）+ 会话起点（文本框内偏移）
+        private Ppt.Shape _phoneShape;
+        private int _phoneStart;
+
+        public override void ResetPhoneSession()
+        {
+            _phoneShape = null;
+            _phoneStart = -1;
+        }
+
+        public override bool PhoneTextOp(int pos, int del, string text)
+        {
+            try
+            {
+                if (_phoneShape == null)
+                {
+                    var tr0 = SelTextRange();
+                    if (tr0 == null) { return false; }
+                    _phoneShape = tr0.Parent as Ppt.Shape;                   // TextRange 的父 = Shape
+                    if (_phoneShape == null) { return false; }
+                    _phoneStart = tr0.Start - _phoneShape.TextFrame.TextRange.Start;
+                }
+                Ppt.TextRange full = _phoneShape.TextFrame.TextRange;
+                int at = _phoneStart + pos;                                  // 文本框内偏移
+                if (at > full.Text.Length) { at = full.Text.Length; }
+                if (del > 0)
+                {
+                    if (at + del > full.Text.Length) { del = full.Text.Length - at; }
+                    if (del > 0) { full.Characters(at + 1, del).Delete(); }
+                }
+                if (!string.IsNullOrEmpty(text))
+                {
+                    // 在第 at+1 个字符前插入（= 插在偏移 at 处）；文本框为空时直接设全文
+                    if (full.Text.Length == 0) { full.Text = text; }
+                    else { full.Characters(Math.Min(at + 1, full.Text.Length), 1).InsertBefore(text); }
+                }
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("PhoneTextOp(ppt) failed: " + ex.Message); ResetPhoneSession(); return false; }
         }
         public override bool InsertImage(string imagePath)
         {

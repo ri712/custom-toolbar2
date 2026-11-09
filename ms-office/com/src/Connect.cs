@@ -1612,54 +1612,32 @@ namespace CustomToolbar2
                 PhoneInput.BringHostToFront();
                 // 模拟输入本身也会触发选区事件 —— 抑制窗内不递增代数（避免误清空手机输入框）
                 PhoneInput.SuppressBump(ops.Count * 60 + 800);
-                bool excel = mHost.Kind == HostKind.Excel;
                 int applied = 0;
-                Defer.Run(delegate()
-                {
-                    // 🔴 整批按键/文本合并为**一次** SendInput 原子注入：
-                    //    逐键调用 SendInput 时，宿主正忙于处理上一个键，后续零散注入的键
-                    //    会被宿主丢弃 —— 快速删除漏删的根因（Defer 注释的既定结论）。
-                    List<Typing.INPUT> inputs = new List<Typing.INPUT>();
-                    if (excel) { Typing.AppendVirtualKey(inputs, 0x71); }   // F2 进入单元格编辑
-                    foreach (PhoneInput.PhoneOp op in ops)
-                    {
-                        if (op.ImagePath != null)
-                        {
-                            break;                                  // 图片走主线程，批次到此为止
-                        }
-                        if (op.MoveOnly)
-                        {
-                            CollectMove(inputs, op.Pos);
-                            continue;
-                        }
-                        // 移动到删除区右端
-                        CollectMove(inputs, op.Pos + op.Del);
-                        // 退格
-                        for (int k = 0; k < op.Del; k++) { Typing.AppendVirtualKey(inputs, 0x08); }
-                        // 插入
-                        if (op.Insert != null && op.Insert.Length > 0)
-                        {
-                            Typing.AppendUnicodeText(inputs, op.Insert);
-                        }
-                        _phoneSessionLen += (op.Insert == null ? 0 : op.Insert.Length) - op.Del;
-                        if (_phoneSessionLen < 0) { _phoneSessionLen = 0; }
-                        applied++;
-                    }
-                    if (excel) { Typing.AppendVirtualKey(inputs, 0x0D); }   // Enter 确认单元格
-                    Typing.SendList(inputs);
-                    if (applied > 0) { Connect.Log("phone ops applied: " + applied); }
-                }, 50);
-                // 图片（对象模型）必须在主线程：从批次里摘出单独处理
+                // 🔴 实时输入改用**对象模型直接编辑**（不再模拟按键）：
+                //    模拟退格/方向键在宿主忙时会被丢弃（漏删/删错位置的根因），
+                //    对象模型编辑精确、可撤销、且必须主线程（STA）执行。
                 foreach (PhoneInput.PhoneOp op in ops)
                 {
+                    // op 发起后用户又移动了光标 → 代数已变 → 会话锚作废，这条过期丢弃
+                    if (op.Seq != PhoneInput.SelectionSeq)
+                    {
+                        mHost.ResetPhoneSession();
+                        continue;
+                    }
                     if (op.ImagePath != null)
                     {
                         if (mHost.InsertImage(op.ImagePath))
                         {
                             try { File.Delete(op.ImagePath); } catch { }
                         }
+                        continue;
+                    }
+                    if (mHost.PhoneTextOp(op.Pos, op.Del, op.Insert))
+                    {
+                        applied++;
                     }
                 }
+                if (applied > 0) { Connect.Log("phone ops applied: " + applied); }
             }
             catch (Exception ex) { Log("TryConsumePhoneOps failed: " + ex.Message); }
         }
