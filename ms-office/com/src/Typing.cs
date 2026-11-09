@@ -10,18 +10,19 @@
 // 与输入法/布局无关。
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace CustomToolbar2
 {
     internal static class Typing
     {
-        private const uint INPUT_KEYBOARD = 1;
-        private const uint KEYEVENTF_KEYUP = 0x0002;
-        private const uint KEYEVENTF_UNICODE = 0x0004;
+        internal const uint INPUT_KEYBOARD = 1;
+        internal const uint KEYEVENTF_KEYUP = 0x0002;
+        internal const uint KEYEVENTF_UNICODE = 0x0004;
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct KEYBDINPUT
+        internal struct KEYBDINPUT
         {
             public ushort wVk;
             public ushort wScan;
@@ -31,7 +32,7 @@ namespace CustomToolbar2
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct MOUSEINPUT
+        internal struct MOUSEINPUT
         {
             public int dx;
             public int dy;
@@ -42,7 +43,7 @@ namespace CustomToolbar2
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct HARDWAREINPUT
+        internal struct HARDWAREINPUT
         {
             public uint uMsg;
             public ushort wParamL;
@@ -50,7 +51,7 @@ namespace CustomToolbar2
         }
 
         [StructLayout(LayoutKind.Explicit)]
-        private struct InputUnion
+        internal struct InputUnion
         {
             [FieldOffset(0)] public MOUSEINPUT mi;
             [FieldOffset(0)] public KEYBDINPUT ki;
@@ -58,7 +59,7 @@ namespace CustomToolbar2
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct INPUT
+        internal struct INPUT
         {
             public uint type;
             public InputUnion u;
@@ -139,16 +140,40 @@ namespace CustomToolbar2
             Send(inputs);
         }
 
-        /// <summary>按 Unicode 码位"敲"出整段文本（代理对也支持）。</summary>
+        /// <summary>按 Unicode 码位"敲"出整段文本（代理对也支持）。整批一次 SendInput。</summary>
         public static void TypeUnicode(string text)
+        {
+            if (string.IsNullOrEmpty(text)) { return; }
+            List<INPUT> list = new List<INPUT>();
+            AppendUnicodeText(list, text);
+            SendList(list);
+        }
+
+        // ---- 批量注入 API（2026-11-09，手机实时输入用）：----
+        // 把整批按键/文本构造成一个 INPUT 列表后**一次** SendInput 原子注入。
+        // 逐键调用 SendInput（中间夹着宿主处理）会被宿主丢弃 —— 快速删除漏删的根因。
+        internal static void AppendVirtualKey(List<INPUT> list, ushort vk)
+        {
+            INPUT down = new INPUT();
+            down.type = INPUT_KEYBOARD;
+            down.u.ki.wVk = vk;
+            list.Add(down);
+            INPUT up = new INPUT();
+            up.type = INPUT_KEYBOARD;
+            up.u.ki.wVk = vk;
+            up.u.ki.dwFlags = KEYEVENTF_KEYUP;
+            list.Add(up);
+        }
+
+        internal static void AppendUnicodeText(List<INPUT> list, string text)
         {
             if (string.IsNullOrEmpty(text)) { return; }
             for (int i = 0; i < text.Length; i++)
             {
                 char ch = text[i];
-                if (ch == '\r') { PressVirtualKey(0x0D); continue; }
+                if (ch == '\r') { AppendVirtualKey(list, 0x0D); continue; }
                 if (ch == '\n') { continue; }
-                if (ch == '\t') { PressVirtualKey(0x09); continue; }
+                if (ch == '\t') { AppendVirtualKey(list, 0x09); continue; }
 
                 ushort scan;
                 if (char.IsHighSurrogate(ch) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
@@ -162,15 +187,23 @@ namespace CustomToolbar2
                     scan = ch;
                 }
 
-                var inputs = new INPUT[2];
-                inputs[0].type = INPUT_KEYBOARD;
-                inputs[0].u.ki.wScan = scan;
-                inputs[0].u.ki.dwFlags = KEYEVENTF_UNICODE;
-                inputs[1].type = INPUT_KEYBOARD;
-                inputs[1].u.ki.wScan = scan;
-                inputs[1].u.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
-                Send(inputs);
+                INPUT down = new INPUT();
+                down.type = INPUT_KEYBOARD;
+                down.u.ki.wScan = scan;
+                down.u.ki.dwFlags = KEYEVENTF_UNICODE;
+                list.Add(down);
+                INPUT up = new INPUT();
+                up.type = INPUT_KEYBOARD;
+                up.u.ki.wScan = scan;
+                up.u.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+                list.Add(up);
             }
+        }
+
+        internal static void SendList(List<INPUT> list)
+        {
+            if (list == null || list.Count == 0) { return; }
+            Send(list.ToArray());
         }
     }
 

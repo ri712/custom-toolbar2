@@ -1554,19 +1554,17 @@ namespace CustomToolbar2
             RefreshAll();
         }
 
-        // 线程池内：把虚拟光标从当前位置移动到 target（模拟方向键）
-        private void MoveVirtualInPool(bool excel, int target)
+        // 线程池内：把虚拟光标移动到 target 的方向键收集进 INPUT 列表
+        private void CollectMove(List<Typing.INPUT> inputs, int target)
         {
-            // Excel：F2 后光标停在单元格内容末尾；Word/PPT：从上次位置继续。
-            // 两者都用「当前位置 → 目标」的方向键步进（中文一次一个字符）。
             while (_phoneVirtualPos > target)
             {
-                Typing.PressVirtualKey(0x25);      // ←
+                Typing.AppendVirtualKey(inputs, 0x25);      // ←
                 _phoneVirtualPos--;
             }
             while (_phoneVirtualPos < target)
             {
-                Typing.PressVirtualKey(0x27);      // →
+                Typing.AppendVirtualKey(inputs, 0x27);      // →
                 _phoneVirtualPos++;
             }
         }
@@ -1618,7 +1616,11 @@ namespace CustomToolbar2
                 int applied = 0;
                 Defer.Run(delegate()
                 {
-                    if (excel) { Typing.PressVirtualKey(0x71); }   // F2 进入单元格编辑（光标到末尾）
+                    // 🔴 整批按键/文本合并为**一次** SendInput 原子注入：
+                    //    逐键调用 SendInput 时，宿主正忙于处理上一个键，后续零散注入的键
+                    //    会被宿主丢弃 —— 快速删除漏删的根因（Defer 注释的既定结论）。
+                    List<Typing.INPUT> inputs = new List<Typing.INPUT>();
+                    if (excel) { Typing.AppendVirtualKey(inputs, 0x71); }   // F2 进入单元格编辑
                     foreach (PhoneInput.PhoneOp op in ops)
                     {
                         if (op.ImagePath != null)
@@ -1627,23 +1629,24 @@ namespace CustomToolbar2
                         }
                         if (op.MoveOnly)
                         {
-                            MoveVirtualInPool(excel, op.Pos);
+                            CollectMove(inputs, op.Pos);
                             continue;
                         }
                         // 移动到删除区右端
-                        MoveVirtualInPool(excel, op.Pos + op.Del);
+                        CollectMove(inputs, op.Pos + op.Del);
                         // 退格
-                        for (int k = 0; k < op.Del; k++) { Typing.PressVirtualKey(0x08); }
+                        for (int k = 0; k < op.Del; k++) { Typing.AppendVirtualKey(inputs, 0x08); }
                         // 插入
                         if (op.Insert != null && op.Insert.Length > 0)
                         {
-                            Typing.TypeUnicode(op.Insert);
+                            Typing.AppendUnicodeText(inputs, op.Insert);
                         }
                         _phoneSessionLen += (op.Insert == null ? 0 : op.Insert.Length) - op.Del;
                         if (_phoneSessionLen < 0) { _phoneSessionLen = 0; }
                         applied++;
                     }
-                    if (excel) { Typing.PressVirtualKey(0x0D); }   // Enter 确认单元格
+                    if (excel) { Typing.AppendVirtualKey(inputs, 0x0D); }   // Enter 确认单元格
+                    Typing.SendList(inputs);
                     if (applied > 0) { Connect.Log("phone ops applied: " + applied); }
                 }, 50);
                 // 图片（对象模型）必须在主线程：从批次里摘出单独处理
