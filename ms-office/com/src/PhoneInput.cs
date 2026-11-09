@@ -428,7 +428,7 @@ namespace CustomToolbar2
                 "x.open(\"POST\",\"/\"+op.path+\"?t=\"+token+\"&s=\"+seq,true);" +
                 "x.onload=x.onerror=function(){sending=false;if(op.done)op.done();pump();};x.send(op.body);}" +
                 "function enqueue(path,body,done){queue.push({path:path,body:body,done:done});pump();}" +
-                "function handleInput(){var cur=ta.value;var common=0;var mx=Math.min(last.length,cur.length);" +
+                "function handleInput(){var cur=ta.value.replace(/\\r?\\n/g,'');var common=0;var mx=Math.min(last.length,cur.length);" +
                 "while(common<mx&&last.charCodeAt(common)===cur.charCodeAt(common))common++;" +
                 "var dels=last.length-common;var added=cur.substring(common);last=cur;" +
                 "if(dels>0)enqueue(\"type\",\"d=\"+dels);" +
@@ -500,20 +500,20 @@ namespace CustomToolbar2
         internal static void BindForm(PhoneInputForm f) { _form = f; }
     }
 
-    // 二维码弹窗（非模态）
+    // 二维码弹窗（非模态、无边框、可拖动空白处移动）
     internal sealed class PhoneInputForm : Form
     {
         private readonly Label _urlLabel;
         private readonly string _url;
+        private bool _dragging;
+        private Point _dragStart;
 
         public PhoneInputForm(string ip, int port, string token, string accent, Bitmap qr, Point anchor)
         {
             Text = "手机扫码输入";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
+            FormBorderStyle = FormBorderStyle.None;          // 无标题栏（用户要求）
             StartPosition = FormStartPosition.Manual;
-            ClientSize = new Size(360, 470);
+            ClientSize = new Size(360, 400);
             _url = "http://" + ip + ":" + port + "/?t=" + token;
 
             // 出现在工具栏按钮下方（锚点 = 点击按钮瞬间的鼠标位置），并裁剪到屏幕工作区内
@@ -527,20 +527,20 @@ namespace CustomToolbar2
             Location = new Point(x, y);
 
             Label tip = new Label();
-            tip.Text = "用手机扫码，或手动输入网址（点击下方网址可复制）";
-            tip.SetBounds(16, 12, 328, 20);
+            tip.Text = "用手机扫码，或手动输入网址";
+            tip.SetBounds(16, 10, 328, 34);                  // 高度留两行，避免文字显示不全
             Controls.Add(tip);
 
             PictureBox pb = new PictureBox();
             pb.Image = qr;
             pb.SizeMode = PictureBoxSizeMode.Zoom;
-            pb.SetBounds(60, 36, 240, 240);
+            pb.SetBounds(60, 48, 240, 240);
             Controls.Add(pb);
 
             _urlLabel = new Label();
             _urlLabel.Text = _url;
             _urlLabel.Font = new Font(FontFamily.GenericMonospace, 9f);
-            _urlLabel.SetBounds(16, 286, 328, 40);
+            _urlLabel.SetBounds(16, 292, 328, 44);           // 高度留余量，避免显示不全
             _urlLabel.Cursor = Cursors.Hand;
             _urlLabel.Click += new EventHandler(delegate(object s, EventArgs e)
             {
@@ -564,9 +564,24 @@ namespace CustomToolbar2
 
             Button closeBtn = new Button();
             closeBtn.Text = "关闭并停止服务";
-            closeBtn.SetBounds(16, 390, 328, 36);
+            closeBtn.SetBounds(16, 348, 328, 36);
             closeBtn.Click += new EventHandler(delegate(object s, EventArgs e) { Close(); });
             Controls.Add(closeBtn);
+
+            // 无边框窗口的拖动：按住窗体空白处即可移动
+            MouseDown += new MouseEventHandler(delegate(object s, MouseEventArgs e)
+            {
+                _dragging = true;
+                _dragStart = e.Location;
+            });
+            MouseMove += new MouseEventHandler(delegate(object s, MouseEventArgs e)
+            {
+                if (_dragging)
+                {
+                    Location = new Point(Location.X + e.X - _dragStart.X, Location.Y + e.Y - _dragStart.Y);
+                }
+            });
+            MouseUp += new MouseEventHandler(delegate(object s, MouseEventArgs e) { _dragging = false; });
 
             FormClosing += new FormClosingEventHandler(delegate(object s, FormClosingEventArgs e)
             {
