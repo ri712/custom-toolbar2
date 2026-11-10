@@ -422,8 +422,8 @@ namespace CustomToolbar2
                 "input[type=file]{display:none}</style></head><body>" +
                 "<h3>输入文字（实时插入光标处）</h3>" +
                 "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\"></textarea><br>" +
-                "<label class=\"btn\" for=\"pic\">插入图片</label>" +
-                "<input type=\"file\" id=\"pic\" accept=\"image/*\">" +
+                "<label class=\"btn\" for=\"pic\">插入图片（可多选）</label>" +
+                "<input type=\"file\" id=\"pic\" accept=\"image/*\" multiple>" +
                 "<div id=\"stat\" style=\"margin-top:8px;color:#888;font-size:13px\">电脑上移动光标后，这里会自动清空并切换到新位置</div>" +
                 "<script>" +
                 "var token=\"" + _token + "\";var seq=" + SelectionSeq + ";var last=\"\";" +
@@ -457,8 +457,10 @@ namespace CustomToolbar2
                 "if(s!==seq){seq=s;ta.value=\"\";last=\"\";queue=[];" +
                 "stat.textContent=\"光标已移动，切换到新位置\";}}};x.send();},400);" +
                 "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
-                "var f=this.files[0];this.value=\"\";if(!f)return;" +
-                "stat.textContent=\"图片处理中…\";" +
+                "var files=this.files;this.value=\"\";if(!files||files.length===0)return;" +
+                "var total=files.length;var done=0;" +
+                "stat.textContent=\"图片处理中(0/\"+total+\")…\";" +
+                "function processOne(f){" +
                 "var img=new Image();" +
                 "img.onload=function(){var max=1200;var w=img.width,h=img.height;" +
                 "var sc=Math.min(1,max/Math.max(w,h));" +
@@ -466,10 +468,13 @@ namespace CustomToolbar2
                 "c.width=Math.round(w*sc);c.height=Math.round(h*sc);" +
                 "c.getContext(\"2d\").drawImage(img,0,0,c.width,c.height);" +
                 "var b64=c.toDataURL(\"image/jpeg\",0.85).split(\",\")[1];" +
-                "stat.textContent=\"图片上传中…\";" +
-                "enqueue(\"image\",b64,function(){stat.textContent=\"\u2713 图片已插入文档\";});};" +
-                "img.onerror=function(){stat.textContent=\"图片读取失败\";};" +
-                "img.src=URL.createObjectURL(f);});" +
+                "stat.textContent=\"上传中(\"+done+\"/\"+total+\")…\";" +
+                "enqueue(\"image\",b64,function(){done++;" +
+                "stat.textContent=\"\u2713 已插入 \"+done+\"/\"+total;" +
+                "if(done===total){setTimeout(function(){stat.textContent=\"电脑上移动光标后，这里会自动清空并切换到新位置\";},2500);}});};"
+                + "img.onerror=function(){stat.textContent=\"图片读取失败\";};" +
+                "img.src=URL.createObjectURL(f);}" +
+                "for(var i=0;i<total;i++)processOne(files[i]);});" +
                 "</script></body></html>";
         }
 
