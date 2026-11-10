@@ -192,6 +192,9 @@ namespace CustomToolbar2
         // 手机会话：锚定 ActiveCell，会话文本 = 格内容的追加部分
         private Excel.Range _phoneCell;
         private int _phoneBaseLen;
+        // 会话内图片接龙：上一张图的右边界（float.MinValue = 本会话还没有图）
+        private float _lastPicRight = float.MinValue;
+        private float _lastPicTop;
         // 轮询最后记住的选区坐标（图片插入时 Selection/ActiveCell 双失败的兜底）
         internal float _lastAnchorLeft;
         internal float _lastAnchorTop;
@@ -206,6 +209,7 @@ namespace CustomToolbar2
         {
             _phoneCell = null;
             _phoneBaseLen = 0;
+            _lastPicRight = float.MinValue;   // 会话重置：图片接龙清零
         }
 
         public override bool PhoneTextOp(int pos, int del, string text)
@@ -240,36 +244,32 @@ namespace CustomToolbar2
             try
             {
                 // 锚定（dynamic 晚绑定，WPS 对象不支持 PIA Range 接口转换）：
-                //   选中单元格（有 Address）→ 锚到该格左上角
-                //   选中图片/图形（无 Address）→ 锚到该图形**右侧**（自动错开，不与已有图重叠）
+                //   会话内已有图片 → 接龙到上一张图的**右侧**（横向排开，与选区无关）
+                //   会话首图 → 锚到当前选区左上角
+                //   选区读取失败 → 用轮询记住的最后一次选区坐标
                 float left = 0f, top = 0f;
-                string src = "origin(0,0)";
-                try
+                string src;
+                if (_lastPicRight != float.MinValue)
                 {
-                    dynamic sel = app.Selection;                 // 晚绑定（IDispatch）
-                    string addr = null;
-                    try { addr = sel.Address; } catch { }        // Picture 对象没有 Address
-                    if (addr != null)
+                    left = _lastPicRight + 6f;               // 6pt 间距
+                    top = _lastPicTop;
+                    src = "chain(" + left + "," + top + ")";
+                }
+                else
+                {
+                    try
                     {
+                        dynamic sel = app.Selection;                 // 晚绑定（IDispatch）
                         left = (float)sel.Left;
                         top = (float)sel.Top;
-                        src = "selection " + addr;
+                        src = "selection " + sel.Address;
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        // 选中图片：锚到其右下角外侧，横向排开
-                        left = (float)(sel.Left + sel.Width);
-                        top = (float)sel.Top;
-                        src = "picture-right(" + left + "," + top + ")";
+                        left = _lastAnchorLeft;
+                        top = _lastAnchorTop;
+                        src = "last(" + left + "," + top + ") [" + ex.Message + "]";
                     }
-                    RememberAnchor(left, top);
-                }
-                catch (Exception ex)
-                {
-                    // Selection 读取失败 → 用轮询记住的最后一次选区坐标
-                    left = _lastAnchorLeft;
-                    top = _lastAnchorTop;
-                    src = "last(" + left + "," + top + ") [" + ex.Message + "]";
                 }
                 // Excel 的 AddPicture 需要显式宽高（点）：按图片像素 × 0.75 换算，上限 400pt
                 float w = 300f, h = 225f;
@@ -300,6 +300,8 @@ namespace CustomToolbar2
                     }
                 }
                 try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
+                _lastPicRight = left + sh.Width;   // 记录本张右边界（下一张接龙）
+                _lastPicTop = top;
                 Connect.Log("InsertImage(excel) ok: src=" + src + " left=" + left + " top=" + top);
                 return true;
             }
