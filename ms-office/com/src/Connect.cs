@@ -1672,7 +1672,13 @@ namespace CustomToolbar2
                         }
                         continue;
                     }
-                    if (mHost.PhoneTextOp(op.Pos, op.Del, op.Insert))
+                    // 换行：Word/PPT 的 \n 转成 \r（段落换行）；Excel 保留 \n 进单元格值
+                    string ins = op.Insert;
+                    if (ins != null && ins.Length > 0 && mHost.Kind != HostKind.Excel)
+                    {
+                        ins = ins.Replace("\r\n", "\r").Replace('\n', '\r');
+                    }
+                    if (mHost.PhoneTextOp(op.Pos, op.Del, ins))
                     {
                         applied++;
                     }

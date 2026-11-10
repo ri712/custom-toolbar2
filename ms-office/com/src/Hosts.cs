@@ -225,6 +225,7 @@ namespace CustomToolbar2
                     try { _phoneBaseLen = (Convert.ToString(_phoneCell.Value) ?? "").Length; } catch { }
                 }
                 // 当前格内容字符串 → 在「原内容长 + pos」处删/插 → 写回
+                //（pos/del 均按字符计，\n 换行也是 1 个字符，与手机端计数一致）
                 string cur = Convert.ToString(_phoneCell.Value) ?? "";
                 int at = _phoneBaseLen + pos;
                 if (at > cur.Length) { at = cur.Length; }
@@ -235,6 +236,11 @@ namespace CustomToolbar2
                 }
                 if (!string.IsNullOrEmpty(text)) { cur = cur.Insert(Math.Min(at, cur.Length), text); }
                 _phoneCell.Value = cur;
+                // 内容含换行时开启自动换行显示（否则 \n 在格里不可见）
+                if (!string.IsNullOrEmpty(text) && text.Contains("\n"))
+                {
+                    try { _phoneCell.WrapText = true; } catch { }
+                }
                 return true;
             }
             catch (Exception ex) { Connect.Log("PhoneTextOp(excel) failed: " + ex.Message); ResetPhoneSession(); return false; }

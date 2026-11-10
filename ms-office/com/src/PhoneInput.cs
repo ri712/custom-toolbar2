@@ -435,13 +435,11 @@ namespace CustomToolbar2
                 "x.onload=x.onerror=function(){sending=false;if(op.done)op.done();pump();};x.send(op.body);}" +
                 "function enqueue(path,body,done){queue.push({path:path,body:body,done:done});pump();}" +
                 "function handleInput(){" +
-                "var raw=ta.value;var cur=raw.replace(/\\r?\\n/g,'');" +
-                "if(raw!==cur){ta.value=cur;}" +
+                "var cur=ta.value;" +
                 "var common=0;var mx=Math.min(last.length,cur.length);" +
                 "while(common<mx&&last.charCodeAt(common)===cur.charCodeAt(common))common++;" +
                 "var dels=last.length-common;var added=cur.substring(common);last=cur;" +
                 "if(dels>0||added)enqueue(\"type\",\"d=\"+dels+\"&p=\"+common+\"&t=\"+encodeURIComponent(added));}" +
-                "ta.addEventListener(\"keydown\",function(e){if(e.key===\"Enter\")e.preventDefault();});" +
                 "ta.addEventListener(\"compositionstart\",function(){composing=true;});" +
                 "ta.addEventListener(\"compositionend\",function(){composing=false;handleInput();});" +
                 "ta.addEventListener(\"input\",function(){if(!composing)handleInput();});" +
