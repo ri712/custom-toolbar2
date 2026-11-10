@@ -239,44 +239,27 @@ namespace CustomToolbar2
         {
             try
             {
-                // 锚定链（每步成败都写日志）：Selection(单元格) → ActiveCell → last 坐标 → (0,0)
+                // 锚定链（每步成败都写日志）：
+                //   ① Selection 是单元格（dynamic 晚绑定读 Address/Left/Top —— WPS 对象
+                //      不支持 PIA Range 接口，`as` 强转会抛「指定的转换无效」）
+                //   ② 选中图形（无 Address 属性）→ 用轮询记住的最后一次选区坐标
                 float left = 0f, top = 0f;
                 string src = "origin(0,0)";
-                Excel.Range sel = null;
                 try
                 {
-                    sel = app.Selection as Excel.Range;
-                    if (sel != null)
-                    {
-                        left = (float)sel.Left;
-                        top = (float)sel.Top;
-                        src = "selection " + sel.Address;
-                        RememberAnchor(left, top);
-                    }
-                    else { Connect.Log("anchor: Selection is not a Range"); }
+                    dynamic sel = app.Selection;                 // 晚绑定（IDispatch）
+                    string addr = sel.Address;                   // Picture 对象没有 Address → 抛
+                    left = (float)sel.Left;
+                    top = (float)sel.Top;
+                    src = "selection " + addr;
+                    RememberAnchor(left, top);
                 }
-                catch (Exception ex) { Connect.Log("anchor: Selection read failed: " + ex.Message); }
-                if (src.StartsWith("origin"))
+                catch (Exception ex)
                 {
-                    try
-                    {
-                        Excel.Range ac = app.ActiveCell;
-                        if (ac != null)
-                        {
-                            left = (float)ac.Left;
-                            top = (float)ac.Top;
-                            src = "activecell " + ac.Address;
-                            RememberAnchor(left, top);
-                        }
-                        else { Connect.Log("anchor: ActiveCell is null"); }
-                    }
-                    catch (Exception ex) { Connect.Log("anchor: ActiveCell failed: " + ex.Message); }
-                }
-                if (src.StartsWith("origin"))
-                {
+                    // 选中图形 / Selection 读取失败 → 用轮询记住的最后一次选区坐标
                     left = _lastAnchorLeft;
                     top = _lastAnchorTop;
-                    src = "last(" + left + "," + top + ")";
+                    src = "last(" + left + "," + top + ") [" + ex.Message + "]";
                 }
                 // Excel 的 AddPicture 需要显式宽高（点）：按图片像素 × 0.75 换算，上限 400pt
                 float w = 300f, h = 225f;
@@ -290,9 +273,22 @@ namespace CustomToolbar2
                     }
                 }
                 catch { }
-                Excel.Shape sh = (app.ActiveSheet as Excel.Worksheet).Shapes.AddPicture(
-                    imagePath, Microsoft.Office.Core.MsoTriState.msoFalse,
-                    Microsoft.Office.Core.MsoTriState.msoTrue, left, top, w, h);
+                Excel.Shape sh = null;
+                // WPS 在图形选中态下 Shapes.AddPicture 偶发 0x800A03EC —— 重试一次
+                for (int attempt = 0; attempt < 2 && sh == null; attempt++)
+                {
+                    try
+                    {
+                        sh = (app.ActiveSheet as Excel.Worksheet).Shapes.AddPicture(
+                            imagePath, Microsoft.Office.Core.MsoTriState.msoFalse,
+                            Microsoft.Office.Core.MsoTriState.msoTrue, left, top, w, h);
+                    }
+                    catch
+                    {
+                        if (attempt == 1) { throw; }
+                        System.Threading.Thread.Sleep(150);
+                    }
+                }
                 try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
                 Connect.Log("InsertImage(excel) ok: src=" + src + " left=" + left + " top=" + top);
                 return true;

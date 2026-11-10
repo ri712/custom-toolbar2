@@ -36,6 +36,7 @@ $piaExt    = (Get-ChildItem 'C:\Windows\assembly\GAC\Extensibility' -Recurse -Fi
 # (ASCII only -- this .ps1 has no BOM and PS 5.1 would decode Chinese as GBK and break.)
 $piaStdole = (Get-ChildItem 'C:\Windows\assembly\GAC\stdole' -Recurse -Filter 'stdole.dll' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
 $vbasic    = Join-Path $net 'Microsoft.VisualBasic.dll'
+$mcs       = Join-Path $net 'Microsoft.CSharp.dll'   # dynamic 晚绑定（WPS Selection 不支持 PIA 接口转换）
 
 L ('compiler = ' + (Test-Path $compiler))
 foreach ($p in @($piaOffice, $piaExcel, $piaWord, $piaPpt, $piaExt, $piaStdole, $vbasic)) { L ('  ref: ' + $p + '  exists=' + (Test-Path $p)) }
@@ -91,7 +92,7 @@ $cargs.AddRange([string[]]@(
     '/nologo', '/target:library', '/platform:anycpu', '/codepage:65001',
     "/out:$dll",
     "/r:$piaOffice", "/r:$piaExt", "/r:$piaStdole", "/r:$piaExcel", "/r:$piaWord", "/r:$piaPpt",
-    "/r:System.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:$vbasic",
+    "/r:System.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:$vbasic", "/r:$mcs",
     "/r:$qrcRef"
 ))
 foreach ($r in $ribbon) { $cargs.Add("/resource:$($r[0]),$($r[1])") }

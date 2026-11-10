@@ -1544,10 +1544,21 @@ namespace CustomToolbar2
         private bool _phoneSeen;
         private string _phoneLastAddr;         // Excel：上次检测到的选区地址（换格检测）
 
-        // Excel 选区地址（供换格检测；拿不到返回 null）
-        private Excel.Range appExcelSel()
+        // Excel 选区探测（供换格检测与图片锚定；dynamic 晚绑定，绕开 PIA 接口 QI 失败）：
+        // 选中单元格 → true + 地址/坐标；选中图形（无 Address 属性）→ false
+        private bool PhoneExcelProbe(out float left, out float top, out string addr)
         {
-            try { return appExcel().Selection as Excel.Range; } catch { return null; }
+            left = 0f; top = 0f; addr = "";
+            try
+            {
+                dynamic sel = appExcel().Selection;              // 晚绑定，不做 PIA 接口转换
+                try { addr = sel.Address; }                      // Picture 对象没有 Address → 抛
+                catch { return false; }
+                left = (float)sel.Left;
+                top = (float)sel.Top;
+                return true;
+            }
+            catch { return false; }
         }
 
         private Microsoft.Office.Interop.Excel.Application appExcel()
@@ -1621,27 +1632,19 @@ namespace CustomToolbar2
                 // 不可靠）—— 换格即重置会话并递增代数，让手机清空后跟随新格
                 if (mHost.Kind == HostKind.Excel)
                 {
-                    string addr = "";
-                    try
+                    float l, t;
+                    string addr;
+                    if (PhoneExcelProbe(out l, out t, out addr))
                     {
-                        Excel.Range sel = appExcelSel();
-                        if (sel != null)
+                        ExcelHost eh = mHost as ExcelHost;
+                        if (eh != null) { eh.RememberAnchor(l, t); }
+                        if (_phoneLastAddr != null && addr != _phoneLastAddr)
                         {
-                            addr = sel.Address;
-                            ExcelHost eh = mHost as ExcelHost;
-                            if (eh != null)
-                            {
-                                try { eh.RememberAnchor((float)sel.Left, (float)sel.Top); } catch { }
-                            }
+                            mHost.ResetPhoneSession();
+                            PhoneInput.BumpSelectionSeq();      // 手机清空，切换到新格
                         }
+                        _phoneLastAddr = addr;
                     }
-                    catch { }
-                    if (_phoneLastAddr != null && addr != _phoneLastAddr)
-                    {
-                        mHost.ResetPhoneSession();
-                        PhoneInput.BumpSelectionSeq();      // 手机清空，切换到新格
-                    }
-                    if (addr.Length > 0) { _phoneLastAddr = addr; }
                 }
                 List<PhoneInput.PhoneOp> ops = PhoneInput.TakeOps();
                 if (ops == null || ops.Count == 0) { return; }
