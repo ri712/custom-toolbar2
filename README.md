@@ -51,6 +51,18 @@
 - **双击**：进入连续模式，可连续刷多处；**再点一下按钮**退出
   （原生按钮靠 Esc 退出，自定义按钮只能这样模拟）
 
+### 手机扫码输入
+
+把手机当键盘/相机用：电脑弹出二维码，手机扫码打开网页，
+打字**实时**出现在文档光标处，还能从相册选图插入。
+
+- 支持中文输入法、退格、在已输入文字的中间修改，电脑端同步精确到字符
+- **插入图片**：手机相册/拍照，自动缩放，支持一次多选；Excel 里连续插图自动横向排开
+- 换行正常插入（Word/PPT 变段落换行；Excel 进单元格并自动开启换行显示）
+- 电脑上用键盘/鼠标移动光标后，手机输入框自动清空，切换到新位置
+- 插入的文字和图片都可以 **Ctrl+Z 撤销**
+- 要求手机与电脑在**同一局域网**；服务只在本机运行、带随机访问令牌，不经过外网
+
 ---
 
 ## 快速安装（用现成的包）
@@ -108,6 +120,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File uninstall-com.ps1
 ```
 自定义工具栏2\               ← 成品（可直接安装，不用编译）
   CustomToolbar2.dll
+  QRCoder.dll             手机扫码输入的二维码库（MIT）
   ribbon\*.xml            WPS 用的界面定义
   ribbon-office\*.xml     MS Office 用的界面定义
   install.ps1 / uninstall.ps1
@@ -115,7 +128,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File uninstall-com.ps1
   使用说明.txt
 
 ms-office\                ← 源码
-  com\src\*.cs            C# 源码（Connect / Hosts / Symbols / Typing）
+  com\src\*.cs            C# 源码（Connect / Hosts / Symbols / Typing / PhoneInput）
   com\build-com.ps1       构建 + 部署 + 注册
   src\ribbon\*.xml        界面定义源文件（编译时打进去）
   安装说明.md             维护者文档：踩过的坑与结论
@@ -142,6 +155,8 @@ ms-office\                ← 源码
 - **Microsoft Office 的字体下拉是原生控件** —— 宽度由宿主决定，偏宽；
   WPS 那边用的是自绘下拉，宽度可控
 - **格式刷的连续模式是模拟的** —— 按 Esc 退不掉，要再点一次按钮
+- **手机扫码输入**：要求手机与电脑同一局域网；Excel 里文字的撤销粒度是
+  「整格替换」（Word/PPT 逐步可撤销）；电脑防火墙首次可能弹允许框，点允许即可
 - **Outlook 等其它宿主未测试**（只做了 Word / Excel / PowerPoint 与 WPS 三组件）
 
 ---
