@@ -457,7 +457,7 @@ namespace CustomToolbar2
                 "if(s!==seq){seq=s;ta.value=\"\";last=\"\";queue=[];" +
                 "stat.textContent=\"光标已移动，切换到新位置\";}}};x.send();},400);" +
                 "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
-                "var files=this.files;this.value=\"\";if(!files||files.length===0)return;" +
+                "var raw=this.files;this.value=\"\";if(!raw||raw.length===0)return;"+ "var files=[];for(var fi=0;fi<raw.length;fi++)files.push(raw[fi]);"+ "if(files.length===0)return;" +
                 "var total=files.length;var done=0;" +
                 "stat.textContent=\"图片处理中(0/\"+total+\")…\";" +
                 "function processOne(f){" +

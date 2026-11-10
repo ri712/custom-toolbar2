@@ -239,24 +239,34 @@ namespace CustomToolbar2
         {
             try
             {
-                // 锚定链（每步成败都写日志）：
-                //   ① Selection 是单元格（dynamic 晚绑定读 Address/Left/Top —— WPS 对象
-                //      不支持 PIA Range 接口，`as` 强转会抛「指定的转换无效」）
-                //   ② 选中图形（无 Address 属性）→ 用轮询记住的最后一次选区坐标
+                // 锚定（dynamic 晚绑定，WPS 对象不支持 PIA Range 接口转换）：
+                //   选中单元格（有 Address）→ 锚到该格左上角
+                //   选中图片/图形（无 Address）→ 锚到该图形**右侧**（自动错开，不与已有图重叠）
                 float left = 0f, top = 0f;
                 string src = "origin(0,0)";
                 try
                 {
                     dynamic sel = app.Selection;                 // 晚绑定（IDispatch）
-                    string addr = sel.Address;                   // Picture 对象没有 Address → 抛
-                    left = (float)sel.Left;
-                    top = (float)sel.Top;
-                    src = "selection " + addr;
+                    string addr = null;
+                    try { addr = sel.Address; } catch { }        // Picture 对象没有 Address
+                    if (addr != null)
+                    {
+                        left = (float)sel.Left;
+                        top = (float)sel.Top;
+                        src = "selection " + addr;
+                    }
+                    else
+                    {
+                        // 选中图片：锚到其右下角外侧，横向排开
+                        left = (float)(sel.Left + sel.Width);
+                        top = (float)sel.Top;
+                        src = "picture-right(" + left + "," + top + ")";
+                    }
                     RememberAnchor(left, top);
                 }
                 catch (Exception ex)
                 {
-                    // 选中图形 / Selection 读取失败 → 用轮询记住的最后一次选区坐标
+                    // Selection 读取失败 → 用轮询记住的最后一次选区坐标
                     left = _lastAnchorLeft;
                     top = _lastAnchorTop;
                     src = "last(" + left + "," + top + ") [" + ex.Message + "]";
