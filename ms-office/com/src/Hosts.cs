@@ -213,6 +213,11 @@ namespace CustomToolbar2
         {
             try
             {
+                // 🔴 执行时再校验一次：多格/多区选中（Count>1）→ 静默拒绝（双保险）
+                dynamic sel = app.Selection;
+                int selCnt = 1;
+                try { selCnt = (int)sel.Count; } catch { }
+                if (selCnt > 1) { return true; }
                 // 🔴 用 dynamic 读 ActiveCell（WPS 对象不支持 PIA Range 接口强转）。
                 // pos/del 相对**格完整内容**开头（手机输入框镜像 = 格内容），换行算 1 个字符。
                 dynamic cell = app.ActiveCell;

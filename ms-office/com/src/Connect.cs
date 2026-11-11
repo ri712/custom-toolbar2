@@ -1545,8 +1545,8 @@ namespace CustomToolbar2
         private string _phoneLastAddr;         // Excel：上次检测到的选区地址（换格检测）
 
         // Excel 选区探测（dynamic 晚绑定，绕开 PIA 接口 QI 失败）：
-        //   选中单元格 → true + 地址/坐标/内容
-        //   选中多个单元格（地址含冒号）→ true + cellText=null（不载入内容）
+        //   选中单个单元格 → true + 地址/坐标/内容
+        //   选中多个单元格（连续用冒号、Ctrl 多选用逗号 → 以 Count>1 判定）→ true + cellText=null
         //   选中图形（无 Address 属性）→ false
         private bool PhoneExcelProbe(out float left, out float top, out string addr, out string cellText)
         {
@@ -1558,7 +1558,10 @@ namespace CustomToolbar2
                 catch { return false; }
                 left = (float)sel.Left;
                 top = (float)sel.Top;
-                if (addr.IndexOf(":") < 0)                       // 单格才读内容（多格不载入）
+                int cnt = 1;
+                try { cnt = (int)sel.Count; } catch { }          // 单元格总数（多区/多格 > 1）
+                bool multi = (cnt > 1) || addr.IndexOf(":") >= 0 || addr.IndexOf(",") >= 0;
+                if (!multi)                                      // 单格才读内容（多格不载入）
                 {
                     try { cellText = Convert.ToString(sel.Text) ?? ""; } catch { }   // Text = 格式化后的显示文本
                 }
