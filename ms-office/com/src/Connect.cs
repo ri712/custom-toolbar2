@@ -1544,11 +1544,13 @@ namespace CustomToolbar2
         private bool _phoneSeen;
         private string _phoneLastAddr;         // Excel：上次检测到的选区地址（换格检测）
 
-        // Excel 选区探测（供换格检测与图片锚定；dynamic 晚绑定，绕开 PIA 接口 QI 失败）：
-        // 选中单元格 → true + 地址/坐标；选中图形（无 Address 属性）→ false
-        private bool PhoneExcelProbe(out float left, out float top, out string addr)
+        // Excel 选区探测（dynamic 晚绑定，绕开 PIA 接口 QI 失败）：
+        //   选中单元格 → true + 地址/坐标/内容
+        //   选中多个单元格（地址含冒号）→ true + cellText=null（不载入内容）
+        //   选中图形（无 Address 属性）→ false
+        private bool PhoneExcelProbe(out float left, out float top, out string addr, out string cellText)
         {
-            left = 0f; top = 0f; addr = "";
+            left = 0f; top = 0f; addr = ""; cellText = null;
             try
             {
                 dynamic sel = appExcel().Selection;              // 晚绑定，不做 PIA 接口转换
@@ -1556,6 +1558,10 @@ namespace CustomToolbar2
                 catch { return false; }
                 left = (float)sel.Left;
                 top = (float)sel.Top;
+                if (addr.IndexOf(":") < 0)                       // 单格才读内容（多格不载入）
+                {
+                    try { cellText = Convert.ToString(sel.Text) ?? ""; } catch { }   // Text = 格式化后的显示文本
+                }
                 return true;
             }
             catch { return false; }
@@ -1633,15 +1639,16 @@ namespace CustomToolbar2
                 if (mHost.Kind == HostKind.Excel)
                 {
                     float l, t;
-                    string addr;
-                    if (PhoneExcelProbe(out l, out t, out addr))
+                    string addr, cellText;
+                    if (PhoneExcelProbe(out l, out t, out addr, out cellText))
                     {
                         ExcelHost eh = mHost as ExcelHost;
                         if (eh != null) { eh.RememberAnchor(l, t); }
                         if (_phoneLastAddr != null && addr != _phoneLastAddr)
                         {
                             mHost.ResetPhoneSession();
-                            PhoneInput.BumpSelectionSeq();      // 手机清空，切换到新格
+                            PhoneInput.BumpSelectionSeq();      // 手机清空并载入新格内容
+                            PhoneInput.CellText = cellText;     // 单格→内容（可空串）；多格→null（清空）
                         }
                         _phoneLastAddr = addr;
                     }

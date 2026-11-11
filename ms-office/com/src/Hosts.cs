@@ -189,9 +189,8 @@ namespace CustomToolbar2
             try { return !app.ActiveWorkbook.Saved; } catch { return false; }
         }
 
-        // 手机会话：锚定 ActiveCell，会话文本 = 格内容的追加部分
-        private Excel.Range _phoneCell;
-        private int _phoneBaseLen;
+        // 手机会话（Excel 文本）：手机输入框镜像 = 当前格完整内容；pos/del 相对格内容开头。
+        // 会话锚在选区代数变化（换格）时由 ResetPhoneSession 清零。
         // 会话内图片接龙：上一张图的右边界（float.MinValue = 本会话还没有图）
         private float _lastPicRight = float.MinValue;
         private float _lastPicTop;
@@ -207,8 +206,6 @@ namespace CustomToolbar2
 
         public override void ResetPhoneSession()
         {
-            _phoneCell = null;
-            _phoneBaseLen = 0;
             _lastPicRight = float.MinValue;   // 会话重置：图片接龙清零
         }
 
@@ -216,30 +213,22 @@ namespace CustomToolbar2
         {
             try
             {
-                if (_phoneCell == null)
-                {
-                    Excel.Range sel = app.Selection as Excel.Range;
-                    if (sel == null) { return false; }
-                    _phoneCell = sel.Cells[1, 1] as Excel.Range;
-                    _phoneBaseLen = 0;
-                    try { _phoneBaseLen = (Convert.ToString(_phoneCell.Value) ?? "").Length; } catch { }
-                }
-                // 当前格内容字符串 → 在「原内容长 + pos」处删/插 → 写回
-                //（pos/del 均按字符计，\n 换行也是 1 个字符，与手机端计数一致）
-                string cur = Convert.ToString(_phoneCell.Value) ?? "";
-                int at = _phoneBaseLen + pos;
-                if (at > cur.Length) { at = cur.Length; }
+                // 🔴 用 dynamic 读 ActiveCell（WPS 对象不支持 PIA Range 接口强转）。
+                // pos/del 相对**格完整内容**开头（手机输入框镜像 = 格内容），换行算 1 个字符。
+                dynamic cell = app.ActiveCell;
+                string cur = Convert.ToString(cell.Value) ?? "";
+                int at = Math.Min(pos, cur.Length);
                 if (del > 0)
                 {
-                    if (at + del > cur.Length) { del = cur.Length - at; }
-                    if (del > 0) { cur = cur.Remove(at, del); }
+                    int d = Math.Min(del, cur.Length - at);
+                    if (d > 0) { cur = cur.Remove(at, d); }
                 }
                 if (!string.IsNullOrEmpty(text)) { cur = cur.Insert(Math.Min(at, cur.Length), text); }
-                _phoneCell.Value = cur;
+                cell.Value = cur;
                 // 内容含换行时开启自动换行显示（否则 \n 在格里不可见）
                 if (!string.IsNullOrEmpty(text) && text.Contains("\n"))
                 {
-                    try { _phoneCell.WrapText = true; } catch { }
+                    try { cell.WrapText = true; } catch { }
                 }
                 return true;
             }

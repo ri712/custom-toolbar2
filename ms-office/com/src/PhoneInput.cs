@@ -32,6 +32,9 @@ namespace CustomToolbar2
         private static PhoneInputForm _form;
 
         // 待执行操作：HTTP 线程入队 → Connect 主线程 150ms 轮询取走执行
+        // Excel 当前选中（单格）的内容：null = 多格/未探测（手机清空）；"" = 单格为空
+        internal static volatile string CellText;
+
         internal sealed class PhoneOp
         {
             public int Del;           // 退格数（删除会话流中 Pos..Pos+Del 的字符）
@@ -301,8 +304,11 @@ namespace CustomToolbar2
                     }
                     else if (path.IndexOf("/state") == 0)
                     {
-                        // 手机轮询选区代数：seq 变了 → 手机清空输入框
-                        WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "seq=" + SelectionSeq);
+                        // 手机轮询：seq 变了 → 手机清空并载入选中格内容（若单格非空）
+                        string resp = "seq=" + SelectionSeq;
+                        string ct = CellText;
+                        if (ct != null) { resp += "&text=" + Uri.EscapeDataString(ct); }
+                        WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", resp);
                     }
                     else
                     {
@@ -450,10 +456,12 @@ namespace CustomToolbar2
                 "selT=setTimeout(function(){enqueue(\"cursor\",\"p=\"+ta.selectionStart);},250);});" +
                 "setInterval(function(){var x=new XMLHttpRequest();" +
                 "x.open(\"GET\",\"/state?t=\"+token,true);" +
-                "x.onload=function(){var m=x.responseText.split(\"=\");" +
-                "if(m[0]===\"seq\"){var s=parseInt(m[1],10);" +
-                "if(s!==seq){seq=s;ta.value=\"\";last=\"\";queue=[];" +
-                "stat.textContent=\"光标已移动，切换到新位置\";}}};x.send();},400);" +
+                "x.onload=function(){var ps=x.responseText.split(\"&\");" +
+                "var s=parseInt(ps[0].split(\"=\")[1],10);var txt=null;" +
+                "for(var pi=1;pi<ps.length;pi++){var kv=ps[pi].split(\"=");" +
+                "if(kv[0]===\"text\")txt=decodeURIComponent(kv[1]);}" +
+                "if(s!==seq){seq=s;ta.value=(txt===null?\"\":txt);last=ta.value;queue=[];" +
+                "stat.textContent=(txt?\"已载入选中单元格内容，可直接编辑\":\"已切换到选中的单元格\");}}};x.send();},400);" +
                 "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
                 "var raw=this.files;var files=[];for(var fi=0;fi<raw.length;fi++)files.push(raw[fi]);"+ "this.value=\"\";if(files.length===0)return;" +
                 "var total=files.length;var done=0;" +
