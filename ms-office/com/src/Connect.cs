@@ -1685,6 +1685,8 @@ namespace CustomToolbar2
                     {
                         ins = ins.Replace("\r\n", "\r").Replace('\n', '\r');
                     }
+                    // Excel 多格选中/无法定位时锁定：网页不能插入任何文字（图片不受影响）
+                    if (mHost.Kind == HostKind.Excel && PhoneInput.CellLocked) { continue; }
                     if (mHost.PhoneTextOp(op.Pos, op.Del, ins))
                     {
                         applied++;

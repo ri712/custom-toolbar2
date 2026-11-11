@@ -464,11 +464,12 @@ namespace CustomToolbar2
                 "x.open(\"GET\",\"/state?t=\"+token,true);" +
                 "x.onerror=function(){stat.textContent=\"\u26a0\ufe0f \u8fde\u63a5\u4e0d\u4e0a\u7535\u8111\uff0c\u8bf7\u5728\u7535\u8111\u4e0a\u91cd\u65b0\u70b9\u51fb\u300c\u624b\u673a\u626b\u7801\u8f93\u5165\u300d\";};" +
                 "x.onload=function(){var ps=x.responseText.split(\"&\");" +
-                "var s=parseInt(ps[0].split(\"=\")[1],10);var txt=null;" +
+                "var s=parseInt(ps[0].split(\"=\")[1],10);var txt=null;var locked=false;" +
                 "for(var pi=1;pi<ps.length;pi++){var kv=ps[pi].split(\"=\");" +
-                "if(kv[0]===\"text\")txt=decodeURIComponent(kv[1]);}" +
-                "if(s!==seq){seq=s;ta.value=(txt===null?\"\":txt);last=ta.value;queue=[];" +
-                "stat.textContent=(txt?\"已载入选中单元格内容，可直接编辑\":\"已切换到选中的单元格\");}};x.send();},400);" +
+                "if(kv[0]===\"text\")txt=decodeURIComponent(kv[1]);" +
+                "if(kv[0]===\"locked\")locked=true;}" +
+                "if(s!==seq){seq=s;ta.disabled=locked;ta.placeholder=locked?\"已选中多个单元格，请在表格里选中单个格子\":\"在这里打字，电脑端同步出现…\";ta.value=(txt===null?\"\":txt);last=ta.value;queue=[];" +
+                "stat.textContent=(locked?\"已载入选中单元格内容，可直接编辑\":\"已切换到选中的单元格\");}};x.send();},400);" +
                 "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
                 "var raw=this.files;var files=[];for(var fi=0;fi<raw.length;fi++)files.push(raw[fi]);"+ "this.value=\"\";if(files.length===0)return;" +
                 "var total=files.length;var done=0;" +
