@@ -1671,6 +1671,8 @@ namespace CustomToolbar2
                         mHost.ResetPhoneSession();
                         continue;
                     }
+                    // Excel 多格选中/无法定位时锁定：文字与图片都不插入
+                    if (mHost.Kind == HostKind.Excel && PhoneInput.CellLocked) { continue; }
                     if (op.ImagePath != null)
                     {
                         if (mHost.InsertImage(op.ImagePath))
