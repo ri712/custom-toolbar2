@@ -468,7 +468,7 @@ namespace CustomToolbar2
                 "for(var pi=1;pi<ps.length;pi++){var kv=ps[pi].split(\"=\");" +
                 "if(kv[0]===\"text\")txt=decodeURIComponent(kv[1]);}" +
                 "if(s!==seq){seq=s;ta.value=(txt===null?\"\":txt);last=ta.value;queue=[];" +
-                "stat.textContent=(txt?\"已载入选中单元格内容，可直接编辑\":\"已切换到选中的单元格\");}}x.send();},400);" +
+                "stat.textContent=(txt?\"已载入选中单元格内容，可直接编辑\":\"已切换到选中的单元格\");}};x.send();},400);" +
                 "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
                 "var raw=this.files;var files=[];for(var fi=0;fi<raw.length;fi++)files.push(raw[fi]);"+ "this.value=\"\";if(files.length===0)return;" +
                 "var total=files.length;var done=0;" +
