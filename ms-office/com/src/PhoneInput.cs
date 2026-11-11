@@ -146,6 +146,7 @@ namespace CustomToolbar2
                     catch { }
                 }
                 if (_port == 0) { return "23456~23475 端口全部被占用，无法启动服务"; }
+                Connect.Log("PhoneInput service started: port=" + _port + " token=" + _token);
                 string ip = GetLocalIPv4();
                 string url = "http://" + ip + ":" + _port + "/?t=" + _token;
 
@@ -456,6 +457,7 @@ namespace CustomToolbar2
                 "selT=setTimeout(function(){enqueue(\"cursor\",\"p=\"+ta.selectionStart);},250);});" +
                 "setInterval(function(){var x=new XMLHttpRequest();" +
                 "x.open(\"GET\",\"/state?t=\"+token,true);" +
+                "x.onerror=function(){stat.textContent=\"\u26a0\ufe0f \u8fde\u63a5\u4e0d\u4e0a\u7535\u8111\uff0c\u8bf7\u5728\u7535\u8111\u4e0a\u91cd\u65b0\u70b9\u51fb\u300c\u624b\u673a\u626b\u7801\u8f93\u5165\u300d\";};" +
                 "x.onload=function(){var ps=x.responseText.split(\"&\");" +
                 "var s=parseInt(ps[0].split(\"=\")[1],10);var txt=null;" +
                 "for(var pi=1;pi<ps.length;pi++){var kv=ps[pi].split(\"=\");" +
