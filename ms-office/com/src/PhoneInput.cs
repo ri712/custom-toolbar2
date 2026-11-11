@@ -34,6 +34,8 @@ namespace CustomToolbar2
         // 待执行操作：HTTP 线程入队 → Connect 主线程 150ms 轮询取走执行
         // Excel 当前选中（单格）的内容：null = 多格/未探测（手机清空）；"" = 单格为空
         internal static volatile string CellText;
+        // Excel 多格/无法定位时锁定：手机输入框禁用 + PC 丢弃文字操作
+        internal static volatile bool CellLocked;
 
         internal sealed class PhoneOp
         {
@@ -313,6 +315,7 @@ namespace CustomToolbar2
                         string resp = "seq=" + SelectionSeq;
                         string ct = CellText;
                         if (ct != null) { resp += "&text=" + Uri.EscapeDataString(ct); }
+                        if (CellLocked) { resp += "&locked=1"; }
                         WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", resp);
                     }
                     else
