@@ -253,6 +253,7 @@ namespace CustomToolbar2
                     }
                     if (path.IndexOf("t=" + _token) < 0)
                     {
+                        Connect.Log("phone request rejected (wrong or expired token): " + path);
                         WriteResponse(ns, 403, "Forbidden", "text/plain; charset=utf-8", "invalid link");
                         return;
                     }
@@ -317,6 +318,7 @@ namespace CustomToolbar2
                     else
                     {
                         HideFormThreadSafe();                   // 手机扫码打开页面后隐藏电脑端二维码窗口
+                        Connect.Log("phone page opened: " + path);
                         WriteResponse(ns, 200, "OK", "text/html; charset=utf-8", BuildPage());
                     }
                 }
