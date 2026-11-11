@@ -272,6 +272,7 @@ namespace CustomToolbar2
                                 "phoneimg_" + Environment.TickCount + ".jpg");
                             File.WriteAllBytes(tmp, img);
                             EnqueueOp(new PhoneOp { ImagePath = tmp }, phoneSeq);
+                            Connect.Log("phone /image queued: " + img.Length + " bytes seq=" + phoneSeq);
                             WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "ok");
                         }
                         else
@@ -291,6 +292,8 @@ namespace CustomToolbar2
                         if (dels > 0 || (text != null && text.Length > 0))
                         {
                             EnqueueOp(new PhoneOp { Del = dels, Insert = text, Pos = pos }, phoneSeq);
+                            Connect.Log("phone /type queued: del=" + dels + " pos=" + pos +
+                                " text.len=" + (text == null ? 0 : text.Length) + " seq=" + phoneSeq);
                         }
                         // XHR 请求不导航，响应体无意义
                         WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "ok");
@@ -439,7 +442,7 @@ namespace CustomToolbar2
                 "function pump(){if(sending||queue.length===0)return;sending=true;" +
                 "var op=queue.shift();var x=new XMLHttpRequest();" +
                 "x.open(\"POST\",\"/\"+op.path+\"?t=\"+token+\"&s=\"+seq,true);" +
-                "x.onload=x.onerror=function(){sending=false;if(op.done)op.done();pump();};x.send(op.body);}" +
+                "x.onload=x.onerror=function(){sending=false;"+ "if(x.status===403){queue=[];stat.textContent=\"\u26a0\ufe0f \u94fe\u63a5\u5df2\u8fc7\u671f\uff0c\u8bf7\u5728\u7535\u8111\u4e0a\u91cd\u65b0\u70b9\u51fb\u300c\u624b\u673a\u626b\u7801\u8f93\u5165\u300d\u5e76\u91cd\u65b0\u626b\u7801\";return;}"+ "if(op.done)op.done();pump();};x.send(op.body);}" +
                 "function enqueue(path,body,done){queue.push({path:path,body:body,done:done});pump();}" +
                 "function handleInput(){" +
                 "var cur=ta.value;" +
