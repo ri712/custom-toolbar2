@@ -87,8 +87,11 @@
 ----------------
 1. 看 install.log（和本文件同目录）
 2. 看加载项自己的日志：%APPDATA%\CustomToolbar2\com-addin.log
-   —— 里面记录了每次加载、界面读取、宿主判定（WPS 还是 Office），
-   手机扫码的问题也看这里（搜 InsertImage / phone ops / anchor）
+   —— **默认不记录**。需要诊断时：在 %APPDATA%\CustomToolbar2 目录下
+   新建一个**空文件** debug-log.txt（记事本另存为即可），约 30 秒内自动开始
+   记录（加载、宿主判定、手机扫码的每一步）；**删除该文件即停止记录**。
+   手机扫码的问题搜：PhoneInput service started / phone excel cell /
+   phone /type queued / phone page opened
 3. 常见情况：
    · 装完看不到选项卡 → 确认**打开了文档**（加载项跟着文档加载，
      只开应用不开文档不会触发）
