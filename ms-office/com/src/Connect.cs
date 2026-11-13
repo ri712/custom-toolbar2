@@ -1581,6 +1581,11 @@ namespace CustomToolbar2
         {
             return ((ExcelHost)mHost).App;
         }
+
+        private Microsoft.Office.Interop.Word.Application appWord()
+        {
+            return ((WordHost)mHost).App;
+        }
         // 手机会话的虚拟光标状态（在「会话文本流」中的位置；模拟输入后宿主光标停在此处）
         private static int _phoneSessionLen;   // 会话已插入的字符总数
         private static int _phoneVirtualPos;   // 虚拟光标位置（0..sessionLen）
@@ -1646,6 +1651,19 @@ namespace CustomToolbar2
             {
                 // Excel：轮询检测选中单元格变化（部分宿主的 SheetSelectionChange 事件
                 // 不可靠）—— 换格即重置会话并递增代数，让手机清空后跟随新格
+                if (mHost.Kind == HostKind.Word)
+                {
+                    // Word：选中的文字显示到手机输入框；取消选择（光标折叠）清空
+                    try
+                    {
+                        dynamic sel = appWord().Selection;
+                        int type = (int)sel.Type;
+                        string txt = "";
+                        if (type == 1) { txt = (Convert.ToString(sel.Text) ?? "").TrimEnd('\r'); }   // wdSelectionNormal
+                        PhoneInput.CellText = txt;          // 非文本选区/空选区 → ""（手机清空）
+                    }
+                    catch { }
+                }
                 if (mHost.Kind == HostKind.Excel)
                 {
                     float l, t;
@@ -1667,6 +1685,7 @@ namespace CustomToolbar2
                 if (ops == null || ops.Count == 0) { return; }
                 ops = MergeOps(ops);
                 PhoneInput.BringHostToFront();
+                PhoneInput.SuppressBump(600);               // 对象模型替换/重选会触发选区事件，抑制
                 // 模拟输入本身也会触发选区事件 —— 抑制窗内不递增代数（避免误清空手机输入框）
                 PhoneInput.SuppressBump(ops.Count * 60 + 800);
                 int applied = 0;
