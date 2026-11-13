@@ -503,7 +503,7 @@ namespace CustomToolbar2
                 "ta.disabled=locked;ta.placeholder=locked?\"已选中多个单元格，请在表格里选中单个格子\":\"在这里打字，电脑端同步出现…\";document.getElementById(\"pic\").disabled=locked;" +
                 "};" +
                 "x.send();" +
-                "},400);" +
+                "},150);" +
                 "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
                 "var raw=this.files;var files=[];for(var fi=0;fi<raw.length;fi++)files.push(raw[fi]);"+ "this.value=\"\";if(files.length===0)return;" +
                 "var total=files.length;var done=0;" +
