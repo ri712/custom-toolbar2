@@ -1569,7 +1569,9 @@ namespace CustomToolbar2
                 bool multi = (cnt > 1) && !hasMerged;            // 含合并格不算多格
                 if (!multi)                                      // 单格/合并格才读内容（多格不载入）
                 {
-                    try { cellText = Convert.ToString(sel.Text) ?? ""; } catch { }   // Text = 格式化后的显示文本
+                    // ⚠️ 合并格的 Selection 是多格区域，其 .Text 返回空——
+                    // 必须读 ActiveCell.Text（Excel 对合并格的 ActiveCell = 左上格，单格，Text 正常）
+                    try { cellText = Convert.ToString(appExcel().ActiveCell.Text) ?? ""; } catch { }
                 }
                 return true;
             }
