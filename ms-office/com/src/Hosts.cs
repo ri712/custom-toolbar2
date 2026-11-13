@@ -591,6 +591,7 @@ namespace CustomToolbar2
     internal sealed class WordHost : HostAdapter
     {
         private readonly Word.Application app;
+        internal Word.Application App { get { return app; } }   // 手机选区探测用
 
         public WordHost(Word.Application a) { app = a; Kind = HostKind.Word; }
         public override Office.CommandBars Bars { get { return app.CommandBars; } }
@@ -646,7 +647,37 @@ namespace CustomToolbar2
             newValue = null;
             try
             {
+                // 📱 双模型：①有选中文本（wdSelectionNormal 且非空）→ 镜像编辑（手机输入框
+                //    显示选区内容，pos/del 相对其开头，整体替换回写）；②无选中（光标折叠）
+                //    → 光标锚点追加（手机输入框为空起点）。与探测侧的 CellText 判定一致。
+                dynamic sel = app.Selection;
+                int type = (int)sel.Type;
+                string cur = null;
+                bool mirror = false;
+                if (type == 1)
+                {
+                    string t = (Convert.ToString(sel.Text) ?? "").TrimEnd('\r');
+                    if (t.Length > 0) { cur = t; mirror = true; }
+                }
                 Word.Document doc = app.ActiveDocument;
+                if (mirror)
+                {
+                    // ① 镜像编辑：整体替换选区内容，替换后重新选中新文本
+                    int at = Math.Min(pos, cur.Length);
+                    if (del > 0)
+                    {
+                        int d = Math.Min(del, cur.Length - at);
+                        if (d > 0) { cur = cur.Remove(at, d); }
+                    }
+                    if (!string.IsNullOrEmpty(text)) { cur = cur.Insert(Math.Min(at, cur.Length), text); }
+                    int start = sel.Start;
+                    Word.Range r = doc.Range(start, start + cur.Length);
+                    r.Text = cur;
+                    newValue = cur;                          // 回传新内容（手机镜像对齐）
+                    try { r.Select(); } catch { }            // 重选（触发的事件由 Connect 抑制）
+                    return true;
+                }
+                // ② 锚点模型：无选中 → 光标处追加（手机输入框为空起点，pos 从 0 起）
                 if (_phoneAnchorStart < 0)
                 {
                     _phoneAnchorStart = app.Selection.Start;   // 会话起点 = 当前光标
@@ -660,8 +691,8 @@ namespace CustomToolbar2
                 }
                 if (!string.IsNullOrEmpty(text))
                 {
-                    Word.Range r = doc.Range(s, s);
-                    r.Text = text;                              // 折叠 Range 赋值 = 插入
+                    Word.Range r2 = doc.Range(s, s);
+                    r2.Text = text;                              // 折叠 Range 赋值 = 插入
                 }
                 return true;
             }
