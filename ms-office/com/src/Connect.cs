@@ -1660,12 +1660,10 @@ namespace CustomToolbar2
                         dynamic sel = appWord().Selection;
                         int type = (int)sel.Type;
                         string txt = null;
-                        // ⚠️ 枚举：wdSelectionIP（光标折叠）=1，wdSelectionNormal（文本选区）=4
-                        if (type == 4)
-                        {
-                            string t = (Convert.ToString(sel.Text) ?? "").TrimEnd('\r');
-                            if (t.Length > 0) { txt = t; }
-                        }
+                        // ⚠️ 只排除光标折叠（wdSelectionIP=1）—— WPS 的其它 Type 值与 Word
+                        //    可能有差异，只要选区里有文本（且不是 IP 的单字符回显）就载入
+                        string t = (Convert.ToString(sel.Text) ?? "").TrimEnd('\r');
+                        if (type != 1 && t.Length > 0) { txt = t; }
                         PhoneInput.CellText = txt;
                     }
                     catch { }
