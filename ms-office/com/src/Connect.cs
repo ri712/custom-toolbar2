@@ -1677,6 +1677,9 @@ namespace CustomToolbar2
                             mHost.ResetPhoneSession();
                             PhoneInput.BumpSelectionSeq();      // 手机清空并载入新格内容
                             PhoneInput.CellText = cellText;     // 单格→内容（可空串）；多格→null（清空）
+                            Connect.Log("phone excel cell: " + addr + " text.len=" +
+                                (cellText == null ? -1 : cellText.Length) + " locked=" +
+                                (cellText == null ? "Y" : "N"));
                         }
                         _phoneLastAddr = addr;
                     }
