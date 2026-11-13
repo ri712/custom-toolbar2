@@ -444,6 +444,11 @@ namespace CustomToolbar2
 
         private static string BuildPage()
         {
+            // 首次打开即显示当前选中的格内容（CellText 由探测实时维护）：
+            // textarea 初始值用 HTML 转义，last 镜像用 JS 转义 —— 两者一致避免首次轮询竞态
+            string ct = CellText ?? "";
+            string htmlEsc = ct.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+            string jsEsc = ct.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n");
             // 实时输入 JS：input/composition 事件 → 增量（变更位置 p + 退格数 d + 新文本 t）
             // → 串行队列 POST /type；光标移动（selectionchange）→ POST /cursor；
             // 每 400ms 轮询 /state，PC 端选区代数变化 → 清空输入框（会话结束）。
@@ -458,12 +463,12 @@ namespace CustomToolbar2
                 "color:#fff;background:#" + _accent + ";border:none;border-radius:8px;text-align:center}" +
                 "input[type=file]{display:none}</style></head><body>" +
                 "<h3>输入文字（实时插入光标处）</h3>" +
-                "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\"></textarea><br>" +
+                "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\">" + htmlEsc + "</textarea><br>" +
                 "<label class=\"btn\" for=\"pic\">插入图片（可多选）</label>" +
                 "<input type=\"file\" id=\"pic\" accept=\"image/*\" multiple>" +
                 "<div id=\"stat\" style=\"margin-top:8px;color:#888;font-size:13px\">电脑上移动光标后，这里会自动清空并切换到新位置</div>" +
                 "<script>" +
-                "var token=\"" + _token + "\";var seq=" + SelectionSeq + ";var last=\"\";" +
+                "var token=\"" + _token + "\";var seq=" + SelectionSeq + ";var last=\"" + jsEsc + "\";" +
                 "var composing=false;var queue=[];var sending=false;" +
                 "var ta=document.getElementById(\"ta\");var stat=document.getElementById(\"stat\");" +
                 "function pump(){if(sending||queue.length===0)return;sending=true;" +
