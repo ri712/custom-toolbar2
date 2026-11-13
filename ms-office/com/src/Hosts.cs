@@ -74,8 +74,9 @@ namespace CustomToolbar2
         // 🔴 用对象模型直接编辑（不用模拟按键）—— 模拟退格/方向键在宿主忙时会被丢弃，
         //    导致漏删/删错位置。会话锚（起点）在首个 op 时建立，seq 过期时 Reset。
         // 返回 false 表示失败。
-        public virtual bool PhoneTextOp(int pos, int del, string text)
+        public virtual bool PhoneTextOp(int pos, int del, string text, out string newValue)
         {
+            newValue = null;
             return false;
         }
 
@@ -224,8 +225,9 @@ namespace CustomToolbar2
             catch { return false; }   // 判定失败 → 放行（不误锁正常输入）
         }
 
-        public override bool PhoneTextOp(int pos, int del, string text)
+        public override bool PhoneTextOp(int pos, int del, string text, out string newValue)
         {
+            newValue = null;
             try
             {
                 // 🔴 执行时再校验一次：真多格/多区选中 → 静默拒绝（合并格放行）
@@ -243,6 +245,7 @@ namespace CustomToolbar2
                 }
                 if (!string.IsNullOrEmpty(text)) { cur = cur.Insert(Math.Min(at, cur.Length), text); }
                 cell.Value = cur;
+                newValue = cur;     // 写回后的格内容回传给手机（保持镜像一致）
                 // 内容含换行时开启自动换行显示（否则 \n 在格里不可见）
                 if (!string.IsNullOrEmpty(text) && text.Contains("\n"))
                 {
@@ -638,8 +641,9 @@ namespace CustomToolbar2
             _phoneAnchorStart = -1;
         }
 
-        public override bool PhoneTextOp(int pos, int del, string text)
+        public override bool PhoneTextOp(int pos, int del, string text, out string newValue)
         {
+            newValue = null;
             try
             {
                 Word.Document doc = app.ActiveDocument;
@@ -887,8 +891,9 @@ namespace CustomToolbar2
             _phoneStart = -1;
         }
 
-        public override bool PhoneTextOp(int pos, int del, string text)
+        public override bool PhoneTextOp(int pos, int del, string text, out string newValue)
         {
+            newValue = null;
             try
             {
                 if (_phoneShape == null)

@@ -1703,8 +1703,10 @@ namespace CustomToolbar2
                     }
                     // Excel 多格选中/无法定位时锁定：网页不能插入任何文字（图片不受影响）
                     if (mHost.Kind == HostKind.Excel && PhoneInput.CellLocked) { continue; }
-                    if (mHost.PhoneTextOp(op.Pos, op.Del, ins))
+                    string nv;
+                    if (mHost.PhoneTextOp(op.Pos, op.Del, ins, out nv))
                     {
+                        if (nv != null) { PhoneInput.CellText = nv; }   // 编辑后的格内容回传手机（镜像一致）
                         applied++;
                     }
                 }
