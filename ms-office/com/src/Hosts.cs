@@ -588,7 +588,6 @@ namespace CustomToolbar2
     internal sealed class WordHost : HostAdapter
     {
         private readonly Word.Application app;
-        internal Word.Application App { get { return app; } }   // 手机选区探测用
 
         public WordHost(Word.Application a) { app = a; Kind = HostKind.Word; }
         public override Office.CommandBars Bars { get { return app.CommandBars; } }
@@ -643,24 +642,23 @@ namespace CustomToolbar2
         {
             try
             {
-                // 📱 选中文本镜像模型：手机输入框 = 当前选中的文本；pos/del 相对其开头。
-                // 只处理文本选区（wdSelectionNormal=1）；光标折叠/图形选区静默拒绝。
-                dynamic sel = app.Selection;
-                int type = (int)sel.Type;
-                if (type != 1) { return true; }              // 取消选择/非文本选区：不插（清空由探测侧负责）
                 Word.Document doc = app.ActiveDocument;
-                string cur = (Convert.ToString(sel.Text) ?? "").TrimEnd('\r');   // 尾部段落标记不进镜像
-                int at = Math.Min(pos, cur.Length);
+                if (_phoneAnchorStart < 0)
+                {
+                    _phoneAnchorStart = app.Selection.Start;   // 会话起点 = 当前光标
+                }
+                int s = _phoneAnchorStart + pos;
                 if (del > 0)
                 {
-                    int d = Math.Min(del, cur.Length - at);
-                    if (d > 0) { cur = cur.Remove(at, d); }
+                    int d = del;
+                    if (s + d > doc.Content.End) { d = doc.Content.End - s; }
+                    if (d > 0) { doc.Range(s, s + d).Delete(); }
                 }
-                if (!string.IsNullOrEmpty(text)) { cur = cur.Insert(Math.Min(at, cur.Length), text); }
-                int start = sel.Start;
-                Word.Range r = doc.Range(start, start + cur.Length);
-                r.Text = cur;                                // 整体替换选区
-                try { r.Select(); } catch { }                // 重新选中新文本（保持镜像一致）
+                if (!string.IsNullOrEmpty(text))
+                {
+                    Word.Range r = doc.Range(s, s);
+                    r.Text = text;                              // 折叠 Range 赋值 = 插入
+                }
                 return true;
             }
             catch (Exception ex) { Connect.Log("PhoneTextOp(word) failed: " + ex.Message); ResetPhoneSession(); return false; }
