@@ -1658,8 +1658,10 @@ namespace CustomToolbar2
                         if (_phoneLastAddr != null && addr != _phoneLastAddr)
                         {
                             mHost.ResetPhoneSession();
-                            PhoneInput.BumpSelectionSeq();      // 手机清空并载入新格内容
+                            // ⚠️ 顺序关键：先发布格内容，再递增 seq —— 保证 /state 读到的
+                            //    seq 与 text 永远配套（否则手机会载入「新 seq + 旧内容」并卡住）
                             PhoneInput.CellText = cellText;     // 单格→内容（可空串）；多格→null（清空）
+                            PhoneInput.BumpSelectionSeq();      // 手机清空并载入新格内容
                             Connect.Log("phone excel cell: " + addr + " text.len=" +
                                 (cellText == null ? -1 : cellText.Length) + " locked=" +
                                 (cellText == null ? "Y" : "N"));
