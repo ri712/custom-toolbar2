@@ -2268,19 +2268,15 @@ namespace CustomToolbar2
         }
 
         // ---------------------------------------------------------------- 诊断日志（排障用）
-        // 🔇 日志默认关闭：在该目录新建空文件 debug-log.txt 即开启（约 30 秒内生效），删除即停
-        private static bool _logEnabled;
-        private static DateTime _logCheckAt = DateTime.MinValue;
+        // 🔇 日志默认关闭：在该目录新建空文件 debug-log.txt 即开启（下一个日志调用立即生效），删除即停。
+        // 每次实时检查文件存在性（本地 stat 微秒级，无感知），无需时间缓存。
         private static string DebugFlagFile()
         {
             return Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CustomToolbar2"), "debug-log.txt");
         }
         private static bool LogEnabled()
         {
-            if ((DateTime.Now - _logCheckAt).TotalSeconds < 30) { return _logEnabled; }
-            _logCheckAt = DateTime.Now;
-            try { _logEnabled = File.Exists(DebugFlagFile()); } catch { _logEnabled = false; }
-            return _logEnabled;
+            try { return File.Exists(DebugFlagFile()); } catch { return false; }
         }
 
         internal static void Log(string msg)
