@@ -1660,7 +1660,8 @@ namespace CustomToolbar2
                         dynamic sel = appWord().Selection;
                         int type = (int)sel.Type;
                         string txt = null;
-                        if (type == 1)
+                        // ⚠️ 枚举：wdSelectionIP（光标折叠）=1，wdSelectionNormal（文本选区）=4
+                        if (type == 4)
                         {
                             string t = (Convert.ToString(sel.Text) ?? "").TrimEnd('\r');
                             if (t.Length > 0) { txt = t; }

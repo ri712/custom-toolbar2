@@ -647,14 +647,14 @@ namespace CustomToolbar2
             newValue = null;
             try
             {
-                // 📱 双模型：①有选中文本（wdSelectionNormal 且非空）→ 镜像编辑（手机输入框
-                //    显示选区内容，pos/del 相对其开头，整体替换回写）；②无选中（光标折叠）
-                //    → 光标锚点追加（手机输入框为空起点）。与探测侧的 CellText 判定一致。
+                // 📱 双模型：①有选中文本（wdSelectionNormal=4 且非空）→ 镜像编辑（手机输入框
+                //    显示选区内容，pos/del 相对其开头，整体替换回写）；②无选中（光标折叠
+                //    wdSelectionIP=1）/其它 → 光标锚点追加（手机输入框为空起点）。与探测侧判定一致。
                 dynamic sel = app.Selection;
                 int type = (int)sel.Type;
                 string cur = null;
                 bool mirror = false;
-                if (type == 1)
+                if (type == 4)
                 {
                     string t = (Convert.ToString(sel.Text) ?? "").TrimEnd('\r');
                     if (t.Length > 0) { cur = t; mirror = true; }
