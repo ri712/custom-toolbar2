@@ -135,6 +135,29 @@ namespace CustomToolbar2
                 if (_running) { ActivateForm(); return null; }
                 _accent = accent;
                 _token = Guid.NewGuid().ToString("N").Substring(0, 8);
+                string probeIp = GetLocalIPv4();
+                string ip = probeIp;
+                // 🔗 固定链接模式：首次启动把 IP/token 存到 phone-link.txt，之后一直用它
+                //    （手机可以保存书签直接访问）。用户满意后删除该文件或按需恢复动态生成。
+                try
+                {
+                    string cfgFile = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+                        + "\\CustomToolbar2\\phone-link.txt";
+                    if (File.Exists(cfgFile))
+                    {
+                        string[] lines = File.ReadAllLines(cfgFile, Encoding.UTF8);
+                        if (lines.Length >= 2 && lines[0].Trim().Length > 0 && lines[1].Trim().Length > 0)
+                        {
+                            ip = lines[0].Trim();          // 固定 IP（覆盖探测结果）
+                            _token = lines[1].Trim();      // 固定 token
+                        }
+                    }
+                    else
+                    {
+                        File.WriteAllLines(cfgFile, new string[] { probeIp, _token }, Encoding.UTF8);
+                    }
+                }
+                catch { }
                 _port = 0;
                 for (int p = 23456; p < 23476; p++)
                 {
@@ -148,8 +171,7 @@ namespace CustomToolbar2
                     catch { }
                 }
                 if (_port == 0) { return "23456~23475 端口全部被占用，无法启动服务"; }
-                Connect.Log("PhoneInput service started: port=" + _port + " token=" + _token);
-                string ip = GetLocalIPv4();
+                Connect.Log("PhoneInput service started: port=" + _port + " token=" + _token + " ip=" + ip + " (probed=" + probeIp + ")");
                 string url = "http://" + ip + ":" + _port + "/?t=" + _token;
 
                 Bitmap qr;
