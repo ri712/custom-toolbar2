@@ -493,7 +493,7 @@ namespace CustomToolbar2
                 "for(var pi=1;pi<ps.length;pi++){var kv=ps[pi].split(\"=\");" +
                 "if(kv[0]===\"text\")txt=decodeURIComponent(kv[1]);" +
                 "if(kv[0]===\"locked\")locked=true;}" +
-                "if(s!==seq){seq=s;queue=[];stat.textContent=(locked?\"已选中多个单元格\":(txt?\"已载入选中单元格内容，可直接编辑\":\"已切换到选中的单元格\"));}" +
+                "if(s!==seq){seq=s;queue=[];ta.value=(txt===null?\"\":txt);last=ta.value;stat.textContent=(locked?\"已选中多个单元格\":(txt?\"已载入选中单元格内容，可直接编辑\":\"已切换到选中的单元格\"));}" +
                 "if(locked){ta.value=\"\";last=\"\";}" +
                 "ta.disabled=locked;ta.placeholder=locked?\"已选中多个单元格，请在表格里选中单个格子\":\"在这里打字，电脑端同步出现…\";document.getElementById(\"pic\").disabled=locked;" +
                 "};" +
