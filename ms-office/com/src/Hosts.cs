@@ -209,17 +209,31 @@ namespace CustomToolbar2
             _lastPicRight = float.MinValue;   // 会话重置：图片接龙清零
         }
 
+        // 手机会话（Excel）：多格拦截判定 —— 选中区域 Count>1 且**不是恰好一个合并格** → 拦
+        // （合并格占据多个格子但逻辑上是一个单元格，必须放行；判定失败放行，不误锁正常输入）
+        private bool ExcelPhoneBlocked()
+        {
+            try
+            {
+                dynamic sel = app.Selection;
+                int cnt = (int)sel.Count;
+                if (cnt <= 1) { return false; }
+                bool mc = (bool)sel.MergeCells;
+                if (mc && sel.Address == sel.MergeArea.Address) { return false; }   // 单个合并格：放行
+                return true;                                                        // 真多格：拦截
+            }
+            catch { return false; }   // 判定失败 → 放行（不误锁正常输入）
+        }
+
         public override bool PhoneTextOp(int pos, int del, string text)
         {
             try
             {
-                // 🔴 执行时再校验一次：多格/多区选中（Count>1）→ 静默拒绝（双保险）
-                dynamic sel = app.Selection;
-                int selCnt = 1;
-                try { selCnt = (int)sel.Count; } catch { }
-                if (selCnt > 1) { return true; }
+                // 🔴 执行时再校验一次：真多格/多区选中 → 静默拒绝（合并格放行）
+                if (ExcelPhoneBlocked()) { return true; }
                 // 🔴 用 dynamic 读 ActiveCell（WPS 对象不支持 PIA Range 接口强转）。
                 // pos/del 相对**格完整内容**开头（手机输入框镜像 = 格内容），换行算 1 个字符。
+                // 合并格：ActiveCell/Value 都作用于合并格（值存在左上格），无需特殊处理。
                 dynamic cell = app.ActiveCell;
                 string cur = Convert.ToString(cell.Value) ?? "";
                 int at = Math.Min(pos, cur.Length);

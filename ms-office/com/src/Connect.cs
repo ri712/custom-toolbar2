@@ -1559,9 +1559,16 @@ namespace CustomToolbar2
                 left = (float)sel.Left;
                 top = (float)sel.Top;
                 int cnt = 1;
-                try { cnt = (int)sel.Count; } catch { }          // 单元格总数（多区/多格 > 1）
-                bool multi = (cnt > 1) || addr.IndexOf(":") >= 0 || addr.IndexOf(",") >= 0;
-                if (!multi)                                      // 单格才读内容（多格不载入）
+                bool mergedSingle = false;                       // 选中区域恰好 = 一个合并格
+                try
+                {
+                    cnt = (int)sel.Count;
+                    bool mc = (bool)sel.MergeCells;
+                    if (mc && sel.Address == sel.MergeArea.Address) { mergedSingle = true; }
+                }
+                catch { }
+                bool multi = (cnt > 1) && !mergedSingle;         // 合并格不算多格
+                if (!multi)                                      // 单格/合并格才读内容（多格不载入）
                 {
                     try { cellText = Convert.ToString(sel.Text) ?? ""; } catch { }   // Text = 格式化后的显示文本
                 }
