@@ -209,18 +209,17 @@ namespace CustomToolbar2
             _lastPicRight = float.MinValue;   // 会话重置：图片接龙清零
         }
 
-        // 手机会话（Excel）：多格拦截判定 —— 选中区域 Count>1 且**不是恰好一个合并格** → 拦
-        // （合并格占据多个格子但逻辑上是一个单元格，必须放行；判定失败放行，不误锁正常输入）
+        // 手机会话（Excel）：多格拦截判定 —— 选中区域含合并格（MergeCells）→ 当单格放行；
+        // 纯多格（Count>1 且不含合并格）→ 拦截。判定失败放行，不误锁正常输入。
         private bool ExcelPhoneBlocked()
         {
             try
             {
                 dynamic sel = app.Selection;
                 int cnt = (int)sel.Count;
-                if (cnt <= 1) { return false; }
-                bool mc = (bool)sel.MergeCells;
-                if (mc && sel.Address == sel.MergeArea.Address) { return false; }   // 单个合并格：放行
-                return true;                                                        // 真多格：拦截
+                bool hasMerged = (bool)sel.MergeCells;
+                if (cnt <= 1 || hasMerged) { return false; }     // 单格或含合并格：放行
+                return true;                                     // 纯多格：拦截
             }
             catch { return false; }   // 判定失败 → 放行（不误锁正常输入）
         }
