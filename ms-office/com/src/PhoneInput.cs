@@ -241,12 +241,14 @@ namespace CustomToolbar2
                 keybd_event(0x12 /*VK_MENU*/, 0, 0, UIntPtr.Zero);
                 keybd_event(0x12, 0, 2 /*KEYEVENTF_KEYUP*/, UIntPtr.Zero);
                 SetForegroundWindow(h);
+                bool ok = false;
                 for (int i = 0; i < 20; i++)                          // 循环验证前台（最多 ~1s）
                 {
                     System.Threading.Thread.Sleep(50);
-                    if (GetForegroundWindow() == h) { break; }
+                    if (GetForegroundWindow() == h) { ok = true; break; }
                     SetForegroundWindow(h);
                 }
+                Connect.Log("BringHostToFront: " + (ok ? "foreground ok (try " + (20 - i) + ")" : "FAILED after 1s"));
             }
             catch { }
         }
