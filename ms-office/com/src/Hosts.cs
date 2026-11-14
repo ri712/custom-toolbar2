@@ -293,11 +293,17 @@ namespace CustomToolbar2
                 int before = 0;
                 try { before = (app.ActiveSheet as Excel.Worksheet).Shapes.Count; } catch { }
                 // 图片放剪贴板（等比缩放到宽 ≤400px，粘贴后即为最终尺寸）
+                // ⚠️ 用 SetDataObject(data, copy:true) 而非 SetImage：SetImage 是延迟渲染
+                //    （剪贴板只存引用，Excel 粘贴时回进程取——时序一乱拿到别的图）；
+                //    copy:true 是数据快照，与进程生命周期脱钩。
                 using (System.Drawing.Image img = System.Drawing.Image.FromFile(imagePath))
                 {
                     float w = img.Width, h = img.Height;
                     if (w > 400f) { h = h * 400f / w; w = 400f; }
-                    Clipboard.SetImage(new System.Drawing.Bitmap(img, Math.Max(1, (int)w), Math.Max(1, (int)h)));
+                    System.Drawing.Bitmap bmp = new System.Drawing.Bitmap(img, Math.Max(1, (int)w), Math.Max(1, (int)h));
+                    System.Windows.Forms.DataObject dobj = new System.Windows.Forms.DataObject();
+                    dobj.SetImage(bmp);
+                    Clipboard.SetDataObject(dobj, true);
                 }
                 // ⚠️ 不能用 ScreenUpdating=false 包裹粘贴：Excel 在屏幕刷新关闭期间
                 //    处理模拟的 Ctrl+V 不产生 Shape（实测粘贴全部失败）——保持刷新开启。
