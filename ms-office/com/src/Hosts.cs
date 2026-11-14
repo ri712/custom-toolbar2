@@ -958,24 +958,22 @@ namespace CustomToolbar2
                         return true;
                     }
                 }
-                if (_phoneShape == null)
+                // ⚠️ 每次操作重新锚定（不缓存偏移）：实时取当前光标位置——缓存的
+                //    _phoneStart 在光标移动后漂移，导致插入位置不在光标处
+                var tr0 = SelTextRange();
+                if (tr0 == null) { return false; }
+                // Shape 获取：Parent 优先（WPS 演示的 TextRange.Parent 可能返回 null，
+                // 此时用 Selection.ShapeRange[1] 兜底——光标在文本框时即该 Shape）
+                Ppt.Shape shape = null;
+                try { shape = tr0.Parent as Ppt.Shape; } catch { }
+                if (shape == null)
                 {
-                    var tr0 = SelTextRange();
-                    if (tr0 == null) { return false; }
-                    // Shape 获取：Parent 优先（WPS 演示的 TextRange.Parent 可能返回 null，
-                    // 此时用 Selection.ShapeRange[1] 兜底——光标在文本框时即该 Shape）
-                    Ppt.Shape shape = null;
-                    try { shape = tr0.Parent as Ppt.Shape; } catch { }
-                    if (shape == null)
-                    {
-                        try { shape = sel.ShapeRange[1] as Ppt.Shape; } catch { }
-                    }
-                    if (shape == null) { return false; }
-                    _phoneShape = shape;
-                    _phoneStart = tr0.Start - shape.TextFrame.TextRange.Start;
+                    try { shape = sel.ShapeRange[1] as Ppt.Shape; } catch { }
                 }
-                Ppt.TextRange full = _phoneShape.TextFrame.TextRange;
-                int at2 = _phoneStart + pos;                                  // 文本框内偏移
+                if (shape == null) { return false; }
+                int baseStart = tr0.Start - shape.TextFrame.TextRange.Start;   // 光标在文本框内偏移
+                Ppt.TextRange full = shape.TextFrame.TextRange;
+                int at2 = baseStart + pos;                                  // 文本框内偏移
                 if (at2 > full.Text.Length) { at2 = full.Text.Length; }
                 if (del > 0)
                 {
