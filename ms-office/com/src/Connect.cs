@@ -1675,17 +1675,25 @@ namespace CustomToolbar2
                 }
                 if (mHost.Kind == HostKind.PowerPoint)
                 {
-                    // PPT：选中文本（ppSelectionText=3 且非空）→ 载入显示；其它 → null（清空）
+                    // PPT：选中文本（TextRange 可访问且非空）→ 载入；其它 → null（清空）。
+                    // ⚠️ 不判 Type（WPS 演示的枚举值与 PowerPoint 可能有差异）；
+                    //    变化检测：CellText 变化即 bump——PC 编辑/选字检测；打字的回传值
+                    //    与 CellText 一致，不会误 bump。不依赖 WPS 不可靠的选区事件。
                     try
                     {
                         dynamic sel = appPpt().ActiveWindow.Selection;
                         string txt = null;
-                        if ((int)sel.Type == 3)
+                        try
                         {
                             string t = (Convert.ToString(sel.TextRange.Text) ?? "").TrimEnd('\r');
                             if (t.Length > 0) { txt = t; }
                         }
-                        PhoneInput.CellText = txt;
+                        catch { }
+                        if (PhoneInput.CellText != txt)
+                        {
+                            PhoneInput.CellText = txt;
+                            PhoneInput.BumpSelectionSeq();
+                        }
                     }
                     catch { }
                 }

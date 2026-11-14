@@ -925,14 +925,19 @@ namespace CustomToolbar2
             newValue = null;
             try
             {
-                // 📱 双模型：①有选中文本（ppSelectionText=3 且非空）→ 镜像编辑（TextRange.Text
-                //    整体替换回写）；②无选中/光标折叠/形状选中 → 锚定 Shape 的字符偏移追加。
-                //    与探测侧（Connect 的 PPT 分支）判定一致。
+                // 📱 双模型：①TextRange 可访问且非空 → 镜像编辑（TextRange.Text 整体替换
+                //    回写）；②其它 → 锚定 Shape 的字符偏移追加。⚠️ 不判 Type（WPS 演示的
+                //    枚举值可能有差异），与探测侧判定一致。
                 dynamic sel = app.ActiveWindow.Selection;
-                if ((int)sel.Type == 3)
+                string selText = null;
+                try
                 {
-                    string selText = (Convert.ToString(sel.TextRange.Text) ?? "").TrimEnd('\r');
-                    if (selText.Length > 0)
+                    string t0 = (Convert.ToString(sel.TextRange.Text) ?? "").TrimEnd('\r');
+                    if (t0.Length > 0) { selText = t0; }
+                }
+                catch { }
+                if (selText != null)
+                {
                     {
                         string cur = selText;
                         int at = Math.Min(pos, cur.Length);
