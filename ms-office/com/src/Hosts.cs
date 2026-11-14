@@ -855,12 +855,17 @@ namespace CustomToolbar2
                 var sel = app.ActiveWindow.Selection;
                 if (sel == null) { return null; }
 
-                if (sel.Type == Ppt.PpSelectionType.ppSelectionText)
+                // ⚠️ 不判 Type（WPS 演示的枚举值可能与 PowerPoint 有差异）——
+                //    能取到 TextRange 就返回（折叠/文本选区都有效）；
+                //    取不到再试形状路径（选中形状时读它的文本框）。
+                try
                 {
-                    return sel.TextRange;
+                    var tr = sel.TextRange;
+                    if (tr != null) { return tr; }
                 }
+                catch { }
 
-                if (sel.Type == Ppt.PpSelectionType.ppSelectionShapes)
+                try
                 {
                     var shape = sel.ShapeRange[1];
                     if (shape.HasTextFrame == Office.MsoTriState.msoTrue)
@@ -868,6 +873,7 @@ namespace CustomToolbar2
                         return shape.TextFrame.TextRange;
                     }
                 }
+                catch { }
 
                 return null;
             }
