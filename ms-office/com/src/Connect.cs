@@ -1673,7 +1673,7 @@ namespace CustomToolbar2
                     }
                     catch { }
                 }
-                if (mHost.Kind == HostKind.Ppt)
+                if (mHost.Kind == HostKind.PowerPoint)
                 {
                     // PPT：选中文本（ppSelectionText=3 且非空）→ 载入显示；其它 → null（清空）
                     try
