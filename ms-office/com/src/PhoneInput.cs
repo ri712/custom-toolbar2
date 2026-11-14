@@ -223,7 +223,9 @@ namespace CustomToolbar2
         // 插入前把宿主主窗口拉到前台（SendInput 打向前台窗口的焦点位置）
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
         internal static void BringHostToFront()
