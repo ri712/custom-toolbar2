@@ -287,23 +287,17 @@ namespace CustomToolbar2
                         src = "last(" + left + "," + top + ") [" + ex.Message + "]";
                     }
                 }
-                // 📱 剪贴板粘贴方案：对 COM 的 Shapes.AddPicture，宿主的撤销栈不可靠
-                //    （Ctrl+Z 撤不掉），改用「图片放剪贴板 + 模拟 Ctrl+V」（宿主原生命令，
-                //    撤销 100% 可用），粘贴后把新图形移动到接龙位置。
+                // 📱 剪贴板粘贴方案：模拟 Ctrl+V 走撤销栈（Ctrl+Z 可撤销图片）。
+                // ✅ v2.268 的成功配置：SetImage（延迟渲染）—— v2.269（对象模型 Paste）
+                //    和 v2.271（剪贴板快照）两个"改进"实测都导致粘贴失败，勿再改。
                 int before = 0;
                 try { before = (app.ActiveSheet as Excel.Worksheet).Shapes.Count; } catch { }
                 // 图片放剪贴板（等比缩放到宽 ≤400px，粘贴后即为最终尺寸）
-                // ⚠️ 用 SetDataObject(data, copy:true) 而非 SetImage：SetImage 是延迟渲染
-                //    （剪贴板只存引用，Excel 粘贴时回进程取——时序一乱拿到别的图）；
-                //    copy:true 是数据快照，与进程生命周期脱钩。
                 using (System.Drawing.Image img = System.Drawing.Image.FromFile(imagePath))
                 {
                     float w = img.Width, h = img.Height;
                     if (w > 400f) { h = h * 400f / w; w = 400f; }
-                    System.Drawing.Bitmap bmp = new System.Drawing.Bitmap(img, Math.Max(1, (int)w), Math.Max(1, (int)h));
-                    System.Windows.Forms.DataObject dobj = new System.Windows.Forms.DataObject();
-                    dobj.SetImage(bmp);
-                    Clipboard.SetDataObject(dobj, true);
+                    Clipboard.SetImage(new System.Drawing.Bitmap(img, Math.Max(1, (int)w), Math.Max(1, (int)h)));
                 }
                 // ⚠️ 不能用 ScreenUpdating=false 包裹粘贴：Excel 在屏幕刷新关闭期间
                 //    处理模拟的 Ctrl+V 不产生 Shape（实测粘贴全部失败）——保持刷新开启。
