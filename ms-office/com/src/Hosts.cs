@@ -306,14 +306,19 @@ namespace CustomToolbar2
                 PhoneInput.BringHostToFront();
                 System.Threading.Thread.Sleep(250);            // 等前台切换完成
                 Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
-                System.Threading.Thread.Sleep(300);            // 等宿主完成粘贴
+                // 轮询等待粘贴完成（Shapes.Count 增加）：⚠️ 不能固定 Sleep——Excel 处理
+                // 粘贴是异步的，若超时后下一张图先覆盖了剪贴板，两张会贴出同一张图
                 Excel.Shape sh = null;
-                try
+                for (int i = 0; i < 14 && sh == null; i++)
                 {
-                    Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
-                    if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); }   // 最后一个 = 新粘贴的
+                    System.Threading.Thread.Sleep(150);
+                    try
+                    {
+                        Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
+                        if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); }   // 最后一个 = 新粘贴的
+                    }
+                    catch { }
                 }
-                catch { }
                 if (sh == null)
                 {
                     Connect.Log("InsertImage(excel) failed: paste produced no shape");
