@@ -140,6 +140,23 @@ namespace CustomToolbar2
             Send(inputs);
         }
 
+        /// <summary>按组合键（如 Ctrl+V = 0x11 + 0x56）：修饰键按下→键按下→键抬起→修饰键抬起，一次 SendInput 原子注入。</summary>
+        public static void PressCombo(ushort modVk, ushort keyVk)
+        {
+            var inputs = new INPUT[4];
+            inputs[0].type = INPUT_KEYBOARD;
+            inputs[0].u.ki.wVk = modVk;                    // 修饰键按下
+            inputs[1].type = INPUT_KEYBOARD;
+            inputs[1].u.ki.wVk = keyVk;                    // 键按下
+            inputs[2].type = INPUT_KEYBOARD;
+            inputs[2].u.ki.wVk = keyVk;
+            inputs[2].u.ki.dwFlags = KEYEVENTF_KEYUP;      // 键抬起
+            inputs[3].type = INPUT_KEYBOARD;
+            inputs[3].u.ki.wVk = modVk;
+            inputs[3].u.ki.dwFlags = KEYEVENTF_KEYUP;      // 修饰键抬起
+            Send(inputs);
+        }
+
         /// <summary>按 Unicode 码位"敲"出整段文本（代理对也支持）。整批一次 SendInput。</summary>
         public static void TypeUnicode(string text)
         {
