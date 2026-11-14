@@ -1587,6 +1587,11 @@ namespace CustomToolbar2
         {
             return ((WordHost)mHost).App;
         }
+
+        private Microsoft.Office.Interop.PowerPoint.Application appPpt()
+        {
+            return ((PptHost)mHost).App;
+        }
         // 手机会话的虚拟光标状态（在「会话文本流」中的位置；模拟输入后宿主光标停在此处）
         private static int _phoneSessionLen;   // 会话已插入的字符总数
         private static int _phoneVirtualPos;   // 虚拟光标位置（0..sessionLen）
@@ -1664,6 +1669,22 @@ namespace CustomToolbar2
                         //    可能有差异，只要选区里有文本（且不是 IP 的单字符回显）就载入
                         string t = (Convert.ToString(sel.Text) ?? "").TrimEnd('\r');
                         if (type != 1 && t.Length > 0) { txt = t; }
+                        PhoneInput.CellText = txt;
+                    }
+                    catch { }
+                }
+                if (mHost.Kind == HostKind.Ppt)
+                {
+                    // PPT：选中文本（ppSelectionText=3 且非空）→ 载入显示；其它 → null（清空）
+                    try
+                    {
+                        dynamic sel = appPpt().ActiveWindow.Selection;
+                        string txt = null;
+                        if ((int)sel.Type == 3)
+                        {
+                            string t = (Convert.ToString(sel.TextRange.Text) ?? "").TrimEnd('\r');
+                            if (t.Length > 0) { txt = t; }
+                        }
                         PhoneInput.CellText = txt;
                     }
                     catch { }

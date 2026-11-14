@@ -834,6 +834,7 @@ namespace CustomToolbar2
     internal sealed class PptHost : HostAdapter
     {
         private readonly Ppt.Application app;
+        internal Ppt.Application App { get { return app; } }   // 手机选区探测用
 
         public PptHost(Ppt.Application a) { app = a; Kind = HostKind.PowerPoint; }
         public override Office.CommandBars Bars { get { return app.CommandBars; } }
@@ -924,6 +925,28 @@ namespace CustomToolbar2
             newValue = null;
             try
             {
+                // 📱 双模型：①有选中文本（ppSelectionText=3 且非空）→ 镜像编辑（TextRange.Text
+                //    整体替换回写）；②无选中/光标折叠/形状选中 → 锚定 Shape 的字符偏移追加。
+                //    与探测侧（Connect 的 PPT 分支）判定一致。
+                dynamic sel = app.ActiveWindow.Selection;
+                if ((int)sel.Type == 3)
+                {
+                    string selText = (Convert.ToString(sel.TextRange.Text) ?? "").TrimEnd('\r');
+                    if (selText.Length > 0)
+                    {
+                        string cur = selText;
+                        int at = Math.Min(pos, cur.Length);
+                        if (del > 0)
+                        {
+                            int d = Math.Min(del, cur.Length - at);
+                            if (d > 0) { cur = cur.Remove(at, d); }
+                        }
+                        if (!string.IsNullOrEmpty(text)) { cur = cur.Insert(Math.Min(at, cur.Length), text); }
+                        sel.TextRange.Text = cur;                    // 整体替换选区文本
+                        newValue = cur;                              // 回传新内容（手机镜像对齐）
+                        return true;
+                    }
+                }
                 if (_phoneShape == null)
                 {
                     var tr0 = SelTextRange();
@@ -933,18 +956,18 @@ namespace CustomToolbar2
                     _phoneStart = tr0.Start - _phoneShape.TextFrame.TextRange.Start;
                 }
                 Ppt.TextRange full = _phoneShape.TextFrame.TextRange;
-                int at = _phoneStart + pos;                                  // 文本框内偏移
-                if (at > full.Text.Length) { at = full.Text.Length; }
+                int at2 = _phoneStart + pos;                                  // 文本框内偏移
+                if (at2 > full.Text.Length) { at2 = full.Text.Length; }
                 if (del > 0)
                 {
-                    if (at + del > full.Text.Length) { del = full.Text.Length - at; }
-                    if (del > 0) { full.Characters(at + 1, del).Delete(); }
+                    if (at2 + del > full.Text.Length) { del = full.Text.Length - at2; }
+                    if (del > 0) { full.Characters(at2 + 1, del).Delete(); }
                 }
                 if (!string.IsNullOrEmpty(text))
                 {
                     // 在第 at+1 个字符前插入（= 插在偏移 at 处）；文本框为空时直接设全文
                     if (full.Text.Length == 0) { full.Text = text; }
-                    else { full.Characters(Math.Min(at + 1, full.Text.Length), 1).InsertBefore(text); }
+                    else { full.Characters(Math.Min(at2 + 1, full.Text.Length), 1).InsertBefore(text); }
                 }
                 return true;
             }
