@@ -301,7 +301,10 @@ namespace CustomToolbar2
                 }
                 // ⚠️ 不能用 ScreenUpdating=false 包裹粘贴：Excel 在屏幕刷新关闭期间
                 //    处理模拟的 Ctrl+V 不产生 Shape（实测粘贴全部失败）——保持刷新开启。
-                // 模拟 Ctrl+V（宿主前台已由 BringHostToFront 保证）
+                // 模拟 Ctrl+V：⚠️ 必须确保 Excel 在前台——你在手机上操作时 Excel 在后台，
+                // 窗口切换是异步的，BringHostToFront 后立即发按键会发给别的窗口（粘贴失败）
+                PhoneInput.BringHostToFront();
+                System.Threading.Thread.Sleep(250);            // 等前台切换完成
                 Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
                 System.Threading.Thread.Sleep(300);            // 等宿主完成粘贴
                 Excel.Shape sh = null;
