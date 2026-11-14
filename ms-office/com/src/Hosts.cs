@@ -301,12 +301,14 @@ namespace CustomToolbar2
                 }
                 // ⚠️ 不能用 ScreenUpdating=false 包裹粘贴：Excel 在屏幕刷新关闭期间
                 //    处理模拟的 Ctrl+V 不产生 Shape（实测粘贴全部失败）——保持刷新开启。
-                // 对象模型粘贴（Worksheet.Paste）：⚠️ 不依赖前台/焦点/按键——主线程 STA
-                // 直接执行，WPS/Excel 均支持，且 Paste 走撤销栈（Ctrl+Z 可撤销图片）
-                Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
-                ws.Paste(System.Reflection.Missing.Value, System.Reflection.Missing.Value);
-                // 轮询等待粘贴完成（Shapes.Count 增加）
+                // 前台切换（ALT 技巧解锁 + 验证）—— 模拟 Ctrl+V 必须宿主前台
+                PhoneInput.BringHostToFront();
+                System.Threading.Thread.Sleep(250);
+                // 模拟 Ctrl+V（宿主原生命令，Paste 走撤销栈，Ctrl+Z 可撤销图片）
+                Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
+                // 轮询等待新 Shape 出现
                 Excel.Shape sh = null;
+                Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
                 for (int i = 0; i < 14 && sh == null; i++)
                 {
                     System.Threading.Thread.Sleep(150);
@@ -317,6 +319,9 @@ namespace CustomToolbar2
                     Connect.Log("InsertImage(excel) failed: paste produced no shape");
                     return false;
                 }
+                // ⚠️ Shape 出现 ≠ 图片数据加载完成——下一张图若此刻覆盖剪贴板，
+                //    Excel 会从剪贴板读到下一张的图（两张贴出同一张）。额外等待确保加载完。
+                System.Threading.Thread.Sleep(250);
                 try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
                 sh.Left = left; sh.Top = top;                  // 移动到接龙位置（移动不进撤销栈，无碍撤销图片）
                 _lastPicRight = left + sh.Width;               // 记录本张右边界（下一张接龙）
