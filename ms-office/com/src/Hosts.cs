@@ -301,23 +301,16 @@ namespace CustomToolbar2
                 }
                 // ⚠️ 不能用 ScreenUpdating=false 包裹粘贴：Excel 在屏幕刷新关闭期间
                 //    处理模拟的 Ctrl+V 不产生 Shape（实测粘贴全部失败）——保持刷新开启。
-                // 模拟 Ctrl+V：⚠️ 必须确保 Excel 在前台——你在手机上操作时 Excel 在后台，
-                // 窗口切换是异步的，BringHostToFront 后立即发按键会发给别的窗口（粘贴失败）
-                PhoneInput.BringHostToFront();
-                System.Threading.Thread.Sleep(250);            // 等前台切换完成
-                Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
-                // 轮询等待粘贴完成（Shapes.Count 增加）：⚠️ 不能固定 Sleep——Excel 处理
-                // 粘贴是异步的，若超时后下一张图先覆盖了剪贴板，两张会贴出同一张图
+                // 对象模型粘贴（Worksheet.Paste）：⚠️ 不依赖前台/焦点/按键——主线程 STA
+                // 直接执行，WPS/Excel 均支持，且 Paste 走撤销栈（Ctrl+Z 可撤销图片）
+                Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
+                ws.Paste(System.Reflection.Missing.Value, System.Reflection.Missing.Value);
+                // 轮询等待粘贴完成（Shapes.Count 增加）
                 Excel.Shape sh = null;
                 for (int i = 0; i < 14 && sh == null; i++)
                 {
                     System.Threading.Thread.Sleep(150);
-                    try
-                    {
-                        Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
-                        if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); }   // 最后一个 = 新粘贴的
-                    }
-                    catch { }
+                    try { if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); } } catch { }
                 }
                 if (sh == null)
                 {
