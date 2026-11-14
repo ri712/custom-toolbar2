@@ -1693,6 +1693,8 @@ namespace CustomToolbar2
                         {
                             PhoneInput.CellText = txt;
                             PhoneInput.BumpSelectionSeq();
+                            Connect.Log("phone ppt sel: text.len=" +
+                                (txt == null ? -1 : txt.Length));
                         }
                     }
                     catch { }
