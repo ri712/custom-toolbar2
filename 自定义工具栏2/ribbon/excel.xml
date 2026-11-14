@@ -12,10 +12,12 @@
           <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" onAction="OnMso" tag="FileSave"/>
           <!-- 打印/预览（2026-10-24）：与 Word 统一。WPS 表格的 FilePrintPreview 不可靠，
                改走 OnPrintPreview → Excel VBA 的 ActiveSheet.PrintPreview。 -->
-          <button id="cmdFilePrintPreview" label="打印/预览" onAction="OnPrintPreview"/>
+          <button id="cmdFilePrintPreview" label="打印" onAction="OnPrintPreview"/>
           <!-- 页面设置（2026-10-13 应要求加入）：Excel 没有对应的 idMso，
                由 OnPageSetup 打开内置对话框 Dialogs(xlDialogPageSetup)。 -->
-          <button id="cmdPageSetup" label="页面设置" onAction="OnPageSetup"/>
+          <button id="cmdPageSetup" label="预览" onAction="OnPrintPreview"/>
+          <!-- 预览（2026-11-14 应要求）：原「页面设置」改为打印预览（OnPrintPreview：
+               宿主对象模型预览优先，mso PrintPreviewAndPrint 兜底）。 -->
           <toggleButton id="cmdViewPageBreak" label="分页预览"
                         getPressed="GetPageBreakPressed" onAction="OnTogglePageBreak"/>
           <button id="cmdCut" label="剪切" onAction="OnMso" tag="Cut"/>
