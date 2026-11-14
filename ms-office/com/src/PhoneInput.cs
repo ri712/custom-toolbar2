@@ -249,6 +249,9 @@ namespace CustomToolbar2
                     if (GetForegroundWindow() == h) { ok = true; break; }
                     SetForegroundWindow(h);
                 }
+                // ⚠️ ALT 单按会让宿主进入「键提示模式」（KeyTips，功能区等按键状态），
+                //    该模式下后续按键（含 Ctrl+V）全被键提示拦截——发 ESC 退出
+                try { Typing.PressVirtualKey(0x1B /*ESC*/); } catch { }
                 Connect.Log("BringHostToFront: " + (ok ? "foreground ok (try " + (tries + 1) + ")" : "FAILED after 1s"));
             }
             catch { }
