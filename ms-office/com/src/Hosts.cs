@@ -962,9 +962,17 @@ namespace CustomToolbar2
                 {
                     var tr0 = SelTextRange();
                     if (tr0 == null) { return false; }
-                    _phoneShape = tr0.Parent as Ppt.Shape;                   // TextRange 的父 = Shape
-                    if (_phoneShape == null) { return false; }
-                    _phoneStart = tr0.Start - _phoneShape.TextFrame.TextRange.Start;
+                    // Shape 获取：Parent 优先（WPS 演示的 TextRange.Parent 可能返回 null，
+                    // 此时用 Selection.ShapeRange[1] 兜底——光标在文本框时即该 Shape）
+                    Ppt.Shape shape = null;
+                    try { shape = tr0.Parent as Ppt.Shape; } catch { }
+                    if (shape == null)
+                    {
+                        try { shape = sel.ShapeRange[1] as Ppt.Shape; } catch { }
+                    }
+                    if (shape == null) { return false; }
+                    _phoneShape = shape;
+                    _phoneStart = tr0.Start - shape.TextFrame.TextRange.Start;
                 }
                 Ppt.TextRange full = _phoneShape.TextFrame.TextRange;
                 int at2 = _phoneStart + pos;                                  // 文本框内偏移
