@@ -835,6 +835,11 @@ namespace CustomToolbar2
     {
         private readonly Ppt.Application app;
         internal Ppt.Application App { get { return app; } }   // 手机选区探测用
+        // 会话内图片接龙状态（Excel 同款）：横向排开、超宽回卷下一行
+        private float _pptPicRight = float.MinValue;      // 上一张图右边界（MinValue=无图）
+        private float _pptRowStartLeft;                   // 当前行起始 X
+        private float _pptRowTop;                         // 当前行顶 Y
+        private float _pptRowBottom;                      // 当前行底 Y
 
         public PptHost(Ppt.Application a) { app = a; Kind = HostKind.PowerPoint; }
         public override Office.CommandBars Bars { get { return app.CommandBars; } }
@@ -924,6 +929,7 @@ namespace CustomToolbar2
         {
             _phoneShape = null;
             _phoneStart = -1;
+            _pptPicRight = float.MinValue;   // 会话重置：图片接龙清零
         }
 
         public override bool PhoneTextOp(int pos, int del, string text, out string newValue)
@@ -994,13 +1000,45 @@ namespace CustomToolbar2
         {
             try
             {
-                // 当前幻灯片居中插入（宽高 -1 = 按原图尺寸），可撤销
+                // 📱 会话内图片接龙：首图居中，后续横向排开；超宽回卷下一行（Excel 同款）
+                float left, top;
+                float slideW = 720f;
+                try { slideW = app.ActivePresentation.PageSetup.SlideWidth; } catch { }
+                bool chain = (_pptPicRight != float.MinValue);
+                if (!chain)
+                {
+                    left = -1f; top = -1f;               // 首图居中（PowerPoint 自动定位）
+                }
+                else
+                {
+                    left = _pptPicRight + 6f;            // 接龙：上一张右侧
+                    top = _pptRowTop;
+                    if (left + 200f > slideW)            // 剩余空间不足（预留 200pt）→ 回卷下一行
+                    {
+                        left = _pptRowStartLeft;
+                        top = _pptRowBottom + 6f;
+                        _pptRowTop = top;
+                    }
+                }
+                // 图片尺寸：宽超 500pt 等比缩小（AddPicture 先按原图插，再缩）
                 object miss = System.Reflection.Missing.Value;
                 Ppt.Shape sh = app.ActiveWindow.Selection.SlideRange.Shapes.AddPicture(
                     imagePath, Microsoft.Office.Core.MsoTriState.msoFalse,
-                    Microsoft.Office.Core.MsoTriState.msoTrue, -1f, -1f, -1f, -1f);
+                    Microsoft.Office.Core.MsoTriState.msoTrue, left, top, -1f, -1f);
                 try { if (sh.Width > 500) { sh.Height = sh.Height * 500f / sh.Width; sh.Width = 500f; } } catch { }
-                Connect.Log("InsertImage(ppt) ok: " + imagePath);
+                if (chain)
+                {
+                    _pptPicRight = sh.Left + sh.Width;
+                    _pptRowBottom = Math.Max(_pptRowBottom, sh.Top + sh.Height);
+                }
+                else
+                {
+                    _pptPicRight = sh.Left + sh.Width;   // 首图（居中后）实际位置 → 接龙起点
+                    _pptRowStartLeft = sh.Left;
+                    _pptRowTop = sh.Top;
+                    _pptRowBottom = sh.Top + sh.Height;
+                }
+                Connect.Log("InsertImage(ppt) ok: chain=" + chain + " left=" + sh.Left + " top=" + sh.Top);
                 return true;
             }
             catch (Exception ex) { Connect.Log("InsertImage(ppt) failed: " + ex.Message); return false; }
