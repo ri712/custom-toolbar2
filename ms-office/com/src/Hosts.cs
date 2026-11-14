@@ -958,33 +958,33 @@ namespace CustomToolbar2
                         return true;
                     }
                 }
-                // ⚠️ 每次操作重新锚定（不缓存偏移）：实时取当前光标位置——缓存的
-                //    _phoneStart 在光标移动后漂移，导致插入位置不在光标处
-                var tr0 = SelTextRange();
-                if (tr0 == null) { return false; }
-                // Shape 获取：Parent 优先（WPS 演示的 TextRange.Parent 可能返回 null，
-                // 此时用 Selection.ShapeRange[1] 兜底——光标在文本框时即该 Shape）
-                Ppt.Shape shape = null;
-                try { shape = tr0.Parent as Ppt.Shape; } catch { }
-                if (shape == null)
-                {
-                    try { shape = sel.ShapeRange[1] as Ppt.Shape; } catch { }
-                }
-                if (shape == null) { return false; }
-                int baseStart = tr0.Start - shape.TextFrame.TextRange.Start;   // 光标在文本框内偏移
-                Ppt.TextRange full = shape.TextFrame.TextRange;
-                int at2 = baseStart + pos;                                  // 文本框内偏移
-                if (at2 > full.Text.Length) { at2 = full.Text.Length; }
-                if (del > 0)
-                {
-                    if (at2 + del > full.Text.Length) { del = full.Text.Length - at2; }
-                    if (del > 0) { full.Characters(at2 + 1, del).Delete(); }
-                }
+                // ⚠️ 锚点模型直接在「UI 光标处」操作，不用 pos 计算轴：
+                //    对象模型插入后 UI 光标自动后移，pos 再累计会双重叠加导致跑偏。
+                // 插入：折叠 TextRange.Text 赋值 = 插入到光标处；
+                // 删除：删光标前的 del 个字符（需要 Shape 定位文本流）。
                 if (!string.IsNullOrEmpty(text))
                 {
-                    // 在第 at+1 个字符前插入（= 插在偏移 at 处）；文本框为空时直接设全文
-                    if (full.Text.Length == 0) { full.Text = text; }
-                    else { full.Characters(Math.Min(at2 + 1, full.Text.Length), 1).InsertBefore(text); }
+                    var tr1 = SelTextRange();
+                    if (tr1 == null) { return false; }
+                    tr1.Text = text;                     // 插入到光标处（UI 光标随后移动）
+                    return true;
+                }
+                if (del > 0)
+                {
+                    var tr2 = SelTextRange();
+                    if (tr2 == null) { return false; }
+                    Ppt.Shape shape = null;
+                    try { shape = tr2.Parent as Ppt.Shape; } catch { }
+                    if (shape == null)
+                    {
+                        try { shape = sel.ShapeRange[1] as Ppt.Shape; } catch { }
+                    }
+                    if (shape == null) { return true; }
+                    var full = shape.TextFrame.TextRange;
+                    int cursorPos = tr2.Start - full.Start;              // 光标在文本框内偏移
+                    int d = Math.Min(del, cursorPos);
+                    if (d > 0) { full.Characters(cursorPos - d + 1, d).Delete(); }   // 删光标前 d 字符
+                    return true;
                 }
                 return true;
             }
