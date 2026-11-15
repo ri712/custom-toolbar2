@@ -1048,7 +1048,12 @@ namespace CustomToolbar2
                         if (shape != null)
                         {
                             float lx = shape.Left + shape.Width + 6f;
-                            if (lx + w <= slideW) { left = lx; top = shape.Top; }
+                            // ⚠️ shape.Top 可能取到异常值（实测 1551pt，幻灯片高才 540）——
+                            //    钳制到幻灯片范围内，否则接龙跟着跑到幻灯片外
+                            float ty = shape.Top;
+                            if (ty < 0) { ty = 0; }
+                            if (ty > slideH - h) { ty = Math.Max(0, slideH - h); }
+                            if (lx + w <= slideW) { left = lx; top = ty; }
                         }
                     }
                     catch { }
