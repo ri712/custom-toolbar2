@@ -306,14 +306,19 @@ namespace CustomToolbar2
                 {
                     // 模拟 Ctrl+V（宿主前台已由 BringHostToFront 保证）
                     Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
-                    System.Threading.Thread.Sleep(300);            // 等宿主完成粘贴
+                    // 轮询等待新 Shape 出现：⚠️ 实测图形出现要 ~3 秒（日志 before=0/after=0
+                    // → 下一个 op 的 before=1 证实），固定 Sleep(300) 会全部超时找不到
                     Excel.Shape sh = null;
-                    try
+                    for (int i = 0; i < 33 && sh == null; i++)     // 150ms × 33 = 最多 5s
                     {
-                        Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
-                        if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); }   // 最后一个 = 新粘贴的
+                        System.Threading.Thread.Sleep(150);
+                        try
+                        {
+                            Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
+                            if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); }   // 最后一个 = 新粘贴的
+                        }
+                        catch { }
                     }
-                    catch { }
                     if (sh == null)
                     {
                         int after = -1;
