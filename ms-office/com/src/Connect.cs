@@ -1740,6 +1740,12 @@ namespace CustomToolbar2
                         mHost.ResetPhoneSession();
                         continue;
                     }
+                    // 撤销：删除最后插入的手机图片（自定义撤销，不经宿主撤销栈）
+                    if (op.UndoOp)
+                    {
+                        mHost.UndoLastImage();
+                        continue;
+                    }
                     // Excel 多格选中/无法定位时锁定：文字与图片都不插入
                     if (mHost.Kind == HostKind.Excel && PhoneInput.CellLocked) { continue; }
                     if (op.ImagePath != null)

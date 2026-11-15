@@ -39,6 +39,7 @@ namespace CustomToolbar2
 
         internal sealed class PhoneOp
         {
+            public bool UndoOp;       // 撤销：删除最后插入的手机图片
             public int Del;           // 退格数（删除会话流中 Pos..Pos+Del 的字符）
             public string Insert;     // 插入文本（null/空 = 无插入）
             public int Pos;           // 会话文本流中的变更位置
@@ -284,7 +285,13 @@ namespace CustomToolbar2
                     int phoneSeq = 0;
                     int.TryParse(ExtractFormValue(path, "s"), out phoneSeq);   // 手机端把 seq 放在 query
 
-                    if (method == "POST" && path.IndexOf("/image") == 0)
+                    if (method == "POST" && path == "/undo")
+                    {
+                        EnqueueOp(new PhoneOp { UndoOp = true }, phoneSeq);
+                        Connect.Log("phone /undo queued seq=" + phoneSeq);
+                        WriteResponse(ns, 200, "OK", "text/plain; charset=utf-8", "ok");
+                    }
+                    else if (method == "POST" && path.IndexOf("/image") == 0)
                     {
                         // body = 纯 base64 图片数据
                         string b64 = body.Trim();
@@ -466,6 +473,9 @@ namespace CustomToolbar2
                 "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\">" + htmlEsc + "</textarea><br>" +
                 "<label class=\"btn\" for=\"pic\">插入图片（可多选）</label>" +
                 "<input type=\"file\" id=\"pic\" accept=\"image/*\" multiple>" +
+                "<button id=\"undoBtn\">↩ 撤销上一张图片</button>" +
+                "document.getElementById(\"undoBtn\").addEventListener(\"click\",function(){" +
+                "enqueue(\"undo\",\"\",null);stat.textContent=\"已请求撤销最后一张图片\";});" +
                 "<div id=\"stat\" style=\"margin-top:8px;color:#888;font-size:13px\">电脑上移动光标后，这里会自动清空并切换到新位置</div>" +
                 "<script>" +
                 "var token=\"" + _token + "\";var seq=" + SelectionSeq + ";var last=\"" + jsEsc + "\";" +
