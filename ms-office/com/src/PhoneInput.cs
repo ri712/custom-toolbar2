@@ -466,6 +466,7 @@ namespace CustomToolbar2
                 "<textarea id=\"ta\" placeholder=\"在这里打字，电脑端同步出现…\">" + htmlEsc + "</textarea><br>" +
                 "<label class=\"btn\" for=\"pic\">插入图片（可多选）</label>" +
                 "<input type=\"file\" id=\"pic\" accept=\"image/*\" multiple>" +
+                "<div style=\"color:#999;font-size:12px;margin-top:4px;\">一次最多选 4 张（超出可能重复，请分次上传）</div>" +
                 "<div id=\"stat\" style=\"margin-top:8px;color:#888;font-size:13px\">电脑上移动光标后，这里会自动清空并切换到新位置</div>" +
                 "<script>" +
                 "var token=\"" + _token + "\";var seq=" + SelectionSeq + ";var last=\"" + jsEsc + "\";" +
@@ -506,6 +507,7 @@ namespace CustomToolbar2
                 "},150);" +
                 "document.getElementById(\"pic\").addEventListener(\"change\",function(){" +
                 "var raw=this.files;var files=[];for(var fi=0;fi<raw.length;fi++)files.push(raw[fi]);"+ "this.value=\"\";if(files.length===0)return;" +
+                "if(files.length>4){stat.textContent=\"⚠️ 一次最多 4 张，多选可能重复，建议分次上传\";}" +
                 "var total=files.length;var done=0;" +
                 "stat.textContent=\"图片处理中(0/\"+total+\")…\";" +
                 "function processOne(f){" +
