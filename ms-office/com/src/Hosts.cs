@@ -1034,6 +1034,10 @@ namespace CustomToolbar2
                         w = im.Width * 0.75f;
                         h = im.Height * 0.75f;
                         if (w > 400f) { h = h * 400f / w; w = 400f; }
+                        // ⚠️ 竖长图高可能超过幻灯片（实测 400×711pt，幻灯片高 540）——
+                        //    高度钳制到幻灯片 90%（等比缩小），否则回卷行会跑到幻灯片外
+                        float maxH = slideH * 0.9f;
+                        if (h > maxH) { w = w * maxH / h; h = maxH; }
                     }
                 }
                 catch { }
