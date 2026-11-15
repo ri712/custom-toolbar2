@@ -158,7 +158,7 @@ namespace CustomToolbar2
                     catch { }
                 }
                 if (_port == 0) { return "23456~23475 端口全部被占用，无法启动服务"; }
-                Connect.Log("PhoneInput service started: port=" + _port + " token=" + _token + " ip=" + ip + " (probed=" + probeIp + ")");
+                Connect.Log("PhoneInput service started: port=" + _port + " token=" + _token + " ip=" + ip);
                 string url = "http://" + ip + ":" + _port + "/?t=" + _token;
 
                 Bitmap qr;
