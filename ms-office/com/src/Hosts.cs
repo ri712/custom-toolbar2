@@ -327,7 +327,12 @@ namespace CustomToolbar2
                         return false;
                     }
                     try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
-                    sh.Left = left; sh.Top = top;                  // 移动到接龙位置（移动不进撤销栈，无碍撤销图片）
+                    // 移动段单独关刷新（粘贴保持正常——ScreenUpdating=false 时粘贴不产生图形，
+                    // 但移动可以）：消除「图片先落屏幕中间再跳到接龙位置」的重复显示观感
+                    bool su = true;
+                    try { su = app.ScreenUpdating; app.ScreenUpdating = false; } catch { }
+                    try { sh.Left = left; sh.Top = top; }          // 移动到接龙位置
+                    finally { try { app.ScreenUpdating = su; } catch { } }
                     _lastPicRight = left + sh.Width;               // 记录本张右边界（下一张接龙）
                     _lastPicTop = top;
                     Connect.Log("InsertImage(excel) ok: src=" + src + " left=" + left + " top=" + top);
