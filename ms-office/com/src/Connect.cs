@@ -1592,6 +1592,8 @@ namespace CustomToolbar2
         {
             return ((PptHost)mHost).App;
         }
+
+        private int _pptLastStart = -1;               // PPT 光标位置（变化检测用，触发会话重置）
         // 手机会话的虚拟光标状态（在「会话文本流」中的位置；模拟输入后宿主光标停在此处）
         private static int _phoneSessionLen;   // 会话已插入的字符总数
         private static int _phoneVirtualPos;   // 虚拟光标位置（0..sessionLen）
@@ -1683,18 +1685,24 @@ namespace CustomToolbar2
                     {
                         dynamic sel = appPpt().ActiveWindow.Selection;
                         string txt = null;
+                        int start = -1;
                         try
                         {
                             string t = (Convert.ToString(sel.TextRange.Text) ?? "").TrimEnd('\r');
+                            start = (int)sel.TextRange.Start;
                             if (t.Length > 0) { txt = t; }
                         }
                         catch { }
-                        if (PhoneInput.CellText != txt)
+                        // 变化检测：CellText 或光标位置（TextRange.Start）变化即 bump——
+                        // 位置变化（光标换位置）也要重置（层叠基准随 Reset 清零）；
+                        // 打字的回传值与 CellText 一致，不会误 bump。不依赖 WPS 不可靠的选区事件。
+                        if (PhoneInput.CellText != txt || _pptLastStart != start)
                         {
+                            _pptLastStart = start;
                             PhoneInput.CellText = txt;
                             PhoneInput.BumpSelectionSeq();
                             Connect.Log("phone ppt sel: text.len=" +
-                                (txt == null ? -1 : txt.Length));
+                                (txt == null ? -1 : txt.Length) + " start=" + start);
                         }
                     }
                     catch { }
