@@ -134,28 +134,15 @@ namespace CustomToolbar2
             {
                 if (_running) { ActivateForm(); return null; }
                 _accent = accent;
-                _token = Guid.NewGuid().ToString("N").Substring(0, 8);
-                string probeIp = GetLocalIPv4();
-                string ip = probeIp;
-                // 🔗 固定链接模式：首次启动把 IP/token 存到 phone-link.txt，之后一直用它
-                //    （手机可以保存书签直接访问）。用户满意后删除该文件或按需恢复动态生成。
+                _token = Guid.NewGuid().ToString("N").Substring(0, 8);   // 随机 token（每次启动变化）
+                string ip = GetLocalIPv4();
+                // 随机链接模式（2026-11-15 恢复）：每次启动重新探测 IP、token 重新随机，
+                // 链接不持久化——旧手机书签失效属预期，重新扫码即可。
                 try
                 {
-                    string cfgFile = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+                    string oldCfg = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
                         + "\\CustomToolbar2\\phone-link.txt";
-                    if (File.Exists(cfgFile))
-                    {
-                        string[] lines = File.ReadAllLines(cfgFile, Encoding.UTF8);
-                        if (lines.Length >= 2 && lines[0].Trim().Length > 0 && lines[1].Trim().Length > 0)
-                        {
-                            ip = lines[0].Trim();          // 固定 IP（覆盖探测结果）
-                            _token = lines[1].Trim();      // 固定 token
-                        }
-                    }
-                    else
-                    {
-                        File.WriteAllLines(cfgFile, new string[] { probeIp, _token }, Encoding.UTF8);
-                    }
+                    if (File.Exists(oldCfg)) { File.Delete(oldCfg); }   // 清理 v2.235 时代的固定链接文件
                 }
                 catch { }
                 _port = 0;
