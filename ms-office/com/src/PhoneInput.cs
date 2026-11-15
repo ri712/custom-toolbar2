@@ -223,36 +223,13 @@ namespace CustomToolbar2
         // 插入前把宿主主窗口拉到前台（SendInput 打向前台窗口的焦点位置）
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern IntPtr GetForegroundWindow();
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
         internal static void BringHostToFront()
         {
             try
             {
                 IntPtr h = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
-                if (h == IntPtr.Zero) { return; }
-                if (GetForegroundWindow() == h) { return; }          // 已在前台
-                // 🔑 ALT 技巧：后台进程直接 SetForegroundWindow 会被 Windows 的前台锁定
-                //    静默拒绝（你在手机上操作时 Excel 在后台 → Ctrl+V 发给别的窗口）。
-                //    先按一下 ALT（按下/抬起，不产生实际输入），系统解除前台限制后再切。
-                keybd_event(0x12 /*VK_MENU*/, 0, 0, UIntPtr.Zero);
-                keybd_event(0x12, 0, 2 /*KEYEVENTF_KEYUP*/, UIntPtr.Zero);
-                SetForegroundWindow(h);
-                bool ok = false;
-                int tries = 0;
-                for (tries = 0; tries < 20; tries++)                  // 循环验证前台（最多 ~1s）
-                {
-                    System.Threading.Thread.Sleep(50);
-                    if (GetForegroundWindow() == h) { ok = true; break; }
-                    SetForegroundWindow(h);
-                }
-                // ⚠️ ALT 单按会让宿主进入「键提示模式」（KeyTips，功能区等按键状态），
-                //    该模式下后续按键（含 Ctrl+V）全被键提示拦截——发 ESC 退出
-                try { Typing.PressVirtualKey(0x1B /*ESC*/); } catch { }
-                Connect.Log("BringHostToFront: " + (ok ? "foreground ok (try " + (tries + 1) + ")" : "FAILED after 1s"));
+                if (h != IntPtr.Zero) { SetForegroundWindow(h); }
             }
             catch { }
         }

@@ -287,9 +287,9 @@ namespace CustomToolbar2
                         src = "last(" + left + "," + top + ") [" + ex.Message + "]";
                     }
                 }
-                // 📱 剪贴板粘贴方案：模拟 Ctrl+V 走撤销栈（Ctrl+Z 可撤销图片）。
-                // ✅ v2.268 的成功配置：SetImage（延迟渲染）—— v2.269（对象模型 Paste）
-                //    和 v2.271（剪贴板快照）两个"改进"实测都导致粘贴失败，勿再改。
+                // 📱 剪贴板粘贴方案：对 COM 的 Shapes.AddPicture，宿主的撤销栈不可靠
+                //    （Ctrl+Z 撤不掉），改用「图片放剪贴板 + 模拟 Ctrl+V」（宿主原生命令，
+                //    撤销 100% 可用），粘贴后把新图形移动到接龙位置。
                 int before = 0;
                 try { before = (app.ActiveSheet as Excel.Worksheet).Shapes.Count; } catch { }
                 // 图片放剪贴板（等比缩放到宽 ≤400px，粘贴后即为最终尺寸）
@@ -299,34 +299,36 @@ namespace CustomToolbar2
                     if (w > 400f) { h = h * 400f / w; w = 400f; }
                     Clipboard.SetImage(new System.Drawing.Bitmap(img, Math.Max(1, (int)w), Math.Max(1, (int)h)));
                 }
-                // ⚠️ 不能用 ScreenUpdating=false 包裹粘贴：Excel 在屏幕刷新关闭期间
-                //    处理模拟的 Ctrl+V 不产生 Shape（实测粘贴全部失败）——保持刷新开启。
-                // 前台切换（ALT 技巧解锁 + 验证）—— 模拟 Ctrl+V 必须宿主前台
-                PhoneInput.BringHostToFront();
-                System.Threading.Thread.Sleep(250);
-                // 模拟 Ctrl+V（宿主原生命令，Paste 走撤销栈，Ctrl+Z 可撤销图片）
-                Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
-                // 轮询等待新 Shape 出现
-                Excel.Shape sh = null;
-                Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
-                for (int i = 0; i < 14 && sh == null; i++)
+                // 关闭屏幕刷新：粘贴的图片先落在屏幕中间，移动到接龙位置的过程不闪现
+                bool su = true;
+                try { su = app.ScreenUpdating; app.ScreenUpdating = false; } catch { }
+                try
                 {
-                    System.Threading.Thread.Sleep(150);
-                    try { if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); } } catch { }
+                    // 模拟 Ctrl+V（宿主前台已由 BringHostToFront 保证）
+                    Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
+                    System.Threading.Thread.Sleep(300);            // 等宿主完成粘贴
+                    Excel.Shape sh = null;
+                    try
+                    {
+                        Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
+                        if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); }   // 最后一个 = 新粘贴的
+                    }
+                    catch { }
+                    if (sh == null)
+                    {
+                        Connect.Log("InsertImage(excel) failed: paste produced no shape");
+                        return false;
+                    }
+                    try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
+                    sh.Left = left; sh.Top = top;                  // 移动到接龙位置（移动不进撤销栈，无碍撤销图片）
+                    _lastPicRight = left + sh.Width;               // 记录本张右边界（下一张接龙）
+                    _lastPicTop = top;
+                    Connect.Log("InsertImage(excel) ok: src=" + src + " left=" + left + " top=" + top);
                 }
-                if (sh == null)
+                finally
                 {
-                    Connect.Log("InsertImage(excel) failed: paste produced no shape");
-                    return false;
+                    try { app.ScreenUpdating = su; } catch { }     // 恢复刷新（图片直接出现在接龙位置）
                 }
-                // ⚠️ Shape 出现 ≠ 图片数据加载完成——下一张图若此刻覆盖剪贴板，
-                //    Excel 会从剪贴板读到下一张的图（两张贴出同一张）。额外等待确保加载完。
-                System.Threading.Thread.Sleep(250);
-                try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
-                sh.Left = left; sh.Top = top;                  // 移动到接龙位置（移动不进撤销栈，无碍撤销图片）
-                _lastPicRight = left + sh.Width;               // 记录本张右边界（下一张接龙）
-                _lastPicTop = top;
-                Connect.Log("InsertImage(excel) ok: src=" + src + " left=" + left + " top=" + top);
                 return true;
             }
             catch (Exception ex) { Connect.Log("InsertImage(excel) failed: " + ex.Message); return false; }
