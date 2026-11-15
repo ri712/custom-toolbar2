@@ -853,11 +853,9 @@ namespace CustomToolbar2
     {
         private readonly Ppt.Application app;
         internal Ppt.Application App { get { return app; } }   // 手机选区探测用
-        // 会话内图片接龙状态（Excel 同款）：横向排开、超宽回卷下一行
-        private float _pptPicRight = float.MinValue;      // 上一张图右边界（MinValue=无图）
-        private float _pptRowStartLeft;                   // 当前行起始 X
-        private float _pptRowTop;                         // 当前行顶 Y
-        private float _pptRowBottom;                      // 当前行底 Y
+        // 会话内图片层叠状态：每张在前一张基础上往右下偏移一点（用户指定的层叠模式）
+        private float _pptLastLeft = float.MinValue;      // 上一张图位置（MinValue=无图）
+        private float _pptLastTop;
 
         public PptHost(Ppt.Application a) { app = a; Kind = HostKind.PowerPoint; }
         public override Office.CommandBars Bars { get { return app.CommandBars; } }
@@ -947,7 +945,7 @@ namespace CustomToolbar2
         {
             _phoneShape = null;
             _phoneStart = -1;
-            _pptPicRight = float.MinValue;   // 会话重置：图片接龙清零
+            _pptLastLeft = float.MinValue;   // 会话重置：图片层叠清零
         }
 
         public override bool PhoneTextOp(int pos, int del, string text, out string newValue)
@@ -1024,8 +1022,8 @@ namespace CustomToolbar2
                 float left, top;
                 float slideW = 720f, slideH = 540f;
                 try { slideW = app.ActivePresentation.PageSetup.SlideWidth; slideH = app.ActivePresentation.PageSetup.SlideHeight; } catch { }
-                bool chain = (_pptPicRight != float.MinValue);
-                // 图片尺寸（AddPicture 前读文件，用于居中/回卷计算）
+                bool chain = (_pptLastLeft != float.MinValue);
+                // 图片尺寸（AddPicture 前读文件，高度钳制到幻灯片 90%——竖长图不外溢）
                 float w = 300f, h = 225f;
                 try
                 {
@@ -1034,8 +1032,6 @@ namespace CustomToolbar2
                         w = im.Width * 0.75f;
                         h = im.Height * 0.75f;
                         if (w > 400f) { h = h * 400f / w; w = 400f; }
-                        // ⚠️ 竖长图高可能超过幻灯片（实测 400×711pt，幻灯片高 540）——
-                        //    高度钳制到幻灯片 90%（等比缩小），否则回卷行会跑到幻灯片外
                         float maxH = slideH * 0.9f;
                         if (h > maxH) { w = w * maxH / h; h = maxH; }
                     }
@@ -1052,8 +1048,6 @@ namespace CustomToolbar2
                         if (shape != null)
                         {
                             float lx = shape.Left + shape.Width + 6f;
-                            // ⚠️ shape.Top 可能取到异常值（实测 1551pt，幻灯片高才 540）——
-                            //    钳制到幻灯片范围内，否则接龙跟着跑到幻灯片外
                             float ty = shape.Top;
                             if (ty < 0) { ty = 0; }
                             if (ty > slideH - h) { ty = Math.Max(0, slideH - h); }
@@ -1064,14 +1058,13 @@ namespace CustomToolbar2
                 }
                 else
                 {
-                    left = _pptPicRight + 6f;            // 接龙：上一张右侧
-                    top = _pptRowTop;
-                    if (left + w > slideW)               // 超出幻灯片宽 → 回卷下一行
-                    {
-                        left = _pptRowStartLeft;
-                        top = _pptRowBottom + 6f;
-                        _pptRowTop = top;
-                    }
+                    // 层叠：每张往右下角偏移 15pt，钳制到幻灯片内（不外溢）
+                    left = _pptLastLeft + 15f;
+                    top = _pptLastTop + 15f;
+                    if (left + w > slideW) { left = Math.Max(0, slideW - w); }
+                    if (top + h > slideH) { top = Math.Max(0, slideH - h); }
+                    if (left < 0) { left = 0; }
+                    if (top < 0) { top = 0; }
                 }
                 object miss = System.Reflection.Missing.Value;
                 Ppt.Shape sh = app.ActiveWindow.Selection.SlideRange.Shapes.AddPicture(
@@ -1080,15 +1073,13 @@ namespace CustomToolbar2
                 try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
                 if (chain)
                 {
-                    _pptPicRight = sh.Left + sh.Width;
-                    _pptRowBottom = Math.Max(_pptRowBottom, sh.Top + sh.Height);
+                    _pptLastLeft = sh.Left;
+                    _pptLastTop = sh.Top;
                 }
                 else
                 {
-                    _pptPicRight = sh.Left + sh.Width;   // 首图（居中后）实际位置 → 接龙起点
-                    _pptRowStartLeft = sh.Left;
-                    _pptRowTop = sh.Top;
-                    _pptRowBottom = sh.Top + sh.Height;
+                    _pptLastLeft = sh.Left;              // 首图实际位置 → 层叠起点
+                    _pptLastTop = sh.Top;
                 }
                 Connect.Log("InsertImage(ppt) ok: chain=" + chain + " left=" + sh.Left + " top=" + sh.Top);
                 return true;
