@@ -297,7 +297,15 @@ namespace CustomToolbar2
                 {
                     float w = img.Width, h = img.Height;
                     if (w > 400f) { h = h * 400f / w; w = 400f; }
-                    Clipboard.SetImage(new System.Drawing.Bitmap(img, Math.Max(1, (int)w), Math.Max(1, (int)h)));
+                    System.Drawing.Bitmap bmp = new System.Drawing.Bitmap(img, Math.Max(1, (int)w), Math.Max(1, (int)h));
+                    // ⚠️ 连续多次 SetImage 时剪贴板会话可能冲突（实测第 5 次静默失败，
+                    //    剪贴板残留上一张 → Ctrl+V 贴出重复图）——先清空再重试写入
+                    for (int r = 0; r < 3; r++)
+                    {
+                        try { Clipboard.Clear(); } catch { }
+                        System.Threading.Thread.Sleep(50);
+                        try { Clipboard.SetImage(bmp); break; } catch { System.Threading.Thread.Sleep(200); }
+                    }
                 }
                 // 关闭屏幕刷新：粘贴的图片先落在屏幕中间，移动到接龙位置的过程不闪现
                 bool su = true;
