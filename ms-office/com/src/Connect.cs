@@ -270,10 +270,7 @@ namespace CustomToolbar2
                 if (!mHost.TryGetSelectedAmount(out v))
                 {
                     Log("OnCapitalAmount: 选区里没读到数字");
-                    System.Windows.Forms.MessageBox.Show(
-                        "请先选中一个数字（或包含数字的文字 / 单元格），再点「大写金额」。",
-                        "大写金额", System.Windows.Forms.MessageBoxButtons.OK,
-                        System.Windows.Forms.MessageBoxIcon.Information);
+                    new HintForm("请先选中一个数字（或包含数字的文字 / 单元格），再点「大写金额」。").Show();
                     return;
                 }
                 string cn = Rmb.Upper(v);

@@ -657,3 +657,30 @@ namespace CustomToolbar2
         }
     }
 }
+
+
+// ------------------------------------------------ 浮动提示窗（按钮下方，点其它地方消失）
+internal class HintForm : System.Windows.Forms.Form
+{
+    public HintForm(string text)
+    {
+        FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+        StartPosition = System.Windows.Forms.FormStartPosition.Manual;
+        TopMost = true;
+        ShowInTaskbar = false;
+        AutoSize = true;
+        AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        BackColor = System.Drawing.Color.FromArgb(255, 251, 235);   // 浅黄提示底
+        var lbl = new System.Windows.Forms.Label
+        {
+            Text = text,
+            AutoSize = true,
+            Font = new System.Drawing.Font("Microsoft YaHei UI", 9f),
+            Padding = new System.Windows.Forms.Padding(12, 8, 12, 8),
+        };
+        Controls.Add(lbl);
+        System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
+        Location = new System.Drawing.Point(p.X + 8, p.Y + 22);     // 按钮点击瞬间的鼠标位置下方
+        Deactivate += (s, e) => Close();                             // 点其它地方（失焦）→ 关闭
+    }
+}
