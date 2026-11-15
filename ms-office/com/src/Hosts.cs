@@ -196,7 +196,7 @@ namespace CustomToolbar2
         // 会话锚在选区代数变化（换格）时由 ResetPhoneSession 清零。
         // 会话内图片接龙：上一张图的右边界（float.MinValue = 本会话还没有图）
         private float _lastPicRight = float.MinValue;
-        private readonly List<string> _phoneShapeNames = new List<string>();   // 本会话插入的图片 Shape 名（自定义撤销）
+        private readonly System.Collections.Generic.List<string> _phoneShapeNames = new System.Collections.Generic.List<string>();   // 本会话插入的图片 Shape 名（自定义撤销）
         private float _lastPicTop;
         // 轮询最后记住的选区坐标（图片插入时 Selection/ActiveCell 双失败的兜底）
         internal float _lastAnchorLeft;
