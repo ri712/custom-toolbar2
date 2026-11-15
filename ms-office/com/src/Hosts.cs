@@ -316,7 +316,9 @@ namespace CustomToolbar2
                     catch { }
                     if (sh == null)
                     {
-                        Connect.Log("InsertImage(excel) failed: paste produced no shape");
+                        int after = -1;
+                        try { after = ws.Shapes.Count; } catch { }
+                        Connect.Log("InsertImage(excel) failed: paste produced no shape (before=" + before + " after=" + after + ")");
                         return false;
                     }
                     try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
