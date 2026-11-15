@@ -1018,32 +1018,57 @@ namespace CustomToolbar2
         {
             try
             {
-                // 📱 会话内图片接龙：首图居中，后续横向排开；超宽回卷下一行（Excel 同款）
+                // 📱 会话内图片接龙：首图锚定光标所在文本框右侧（⚠️ PowerPoint 的
+                //    AddPicture 不支持 -1 居中——-1 是字面坐标，图片会跑到幻灯片外）；
+                //    后续横向排开，超宽回卷下一行。
                 float left, top;
-                float slideW = 720f;
-                try { slideW = app.ActivePresentation.PageSetup.SlideWidth; } catch { }
+                float slideW = 720f, slideH = 540f;
+                try { slideW = app.ActivePresentation.PageSetup.SlideWidth; slideH = app.ActivePresentation.PageSetup.SlideHeight; } catch { }
                 bool chain = (_pptPicRight != float.MinValue);
+                // 图片尺寸（AddPicture 前读文件，用于居中/回卷计算）
+                float w = 300f, h = 225f;
+                try
+                {
+                    using (System.Drawing.Image im = System.Drawing.Image.FromFile(imagePath))
+                    {
+                        w = im.Width * 0.75f;
+                        h = im.Height * 0.75f;
+                        if (w > 400f) { h = h * 400f / w; w = 400f; }
+                    }
+                }
+                catch { }
                 if (!chain)
                 {
-                    left = -1f; top = -1f;               // 首图居中（PowerPoint 自动定位）
+                    // 首图：光标所在文本框右侧；无文本框/超宽 → 幻灯片居中
+                    left = (slideW - w) / 2f; top = (slideH - h) / 2f;
+                    try
+                    {
+                        var tr = SelTextRange();
+                        var shape = tr == null ? null : tr.Parent as Ppt.Shape;
+                        if (shape != null)
+                        {
+                            float lx = shape.Left + shape.Width + 6f;
+                            if (lx + w <= slideW) { left = lx; top = shape.Top; }
+                        }
+                    }
+                    catch { }
                 }
                 else
                 {
                     left = _pptPicRight + 6f;            // 接龙：上一张右侧
                     top = _pptRowTop;
-                    if (left + 200f > slideW)            // 剩余空间不足（预留 200pt）→ 回卷下一行
+                    if (left + w > slideW)               // 超出幻灯片宽 → 回卷下一行
                     {
                         left = _pptRowStartLeft;
                         top = _pptRowBottom + 6f;
                         _pptRowTop = top;
                     }
                 }
-                // 图片尺寸：宽超 500pt 等比缩小（AddPicture 先按原图插，再缩）
                 object miss = System.Reflection.Missing.Value;
                 Ppt.Shape sh = app.ActiveWindow.Selection.SlideRange.Shapes.AddPicture(
                     imagePath, Microsoft.Office.Core.MsoTriState.msoFalse,
-                    Microsoft.Office.Core.MsoTriState.msoTrue, left, top, -1f, -1f);
-                try { if (sh.Width > 500) { sh.Height = sh.Height * 500f / sh.Width; sh.Width = 500f; } } catch { }
+                    Microsoft.Office.Core.MsoTriState.msoTrue, left, top, w, h);
+                try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
                 if (chain)
                 {
                     _pptPicRight = sh.Left + sh.Width;
