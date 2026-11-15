@@ -63,6 +63,16 @@ if (-not (Test-Path (Join-Path $src 'CustomToolbar2.dll'))) {
     L ('未找到子目录，改用脚本所在目录作为源：' + $src)
 }
 Copy-Item (Join-Path $src 'CustomToolbar2.dll') (Join-Path $appDir 'CustomToolbar2.dll') -Force
+# QRCoder.dll：手机扫码输入的运行时依赖（所有机器都需要，无条件复制）
+$qrcSrc = Join-Path $src 'QRCoder.dll'
+if (Test-Path $qrcSrc) {
+    Copy-Item $qrcSrc (Join-Path $appDir 'QRCoder.dll') -Force
+    L ('QRCoder.dll 已复制')
+}
+if (-not (Test-Path (Join-Path $appDir 'QRCoder.dll'))) {
+    L '⚠️ 警告：QRCoder.dll 未就位——手机扫码输入将无法使用（二维码生成依赖此库）'
+    Write-Host '警告：QRCoder.dll 未复制成功，手机扫码输入将不可用！' -ForegroundColor Yellow
+}
 foreach ($sub in @('ribbon', 'ribbon-office')) {
     $d = Join-Path $appDir $sub
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
