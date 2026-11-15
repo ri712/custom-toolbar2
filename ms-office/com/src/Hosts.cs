@@ -80,8 +80,6 @@ namespace CustomToolbar2
             return false;
         }
 
-        public virtual void UndoLastImage() { }   // 自定义撤销：删除最后插入的手机图片（Excel 实现）
-
         // 手机会话重置（用户在电脑上移动了光标 → 旧锚作废，下次 op 重新锚定）
         public virtual void ResetPhoneSession()
         {
@@ -196,7 +194,6 @@ namespace CustomToolbar2
         // 会话锚在选区代数变化（换格）时由 ResetPhoneSession 清零。
         // 会话内图片接龙：上一张图的右边界（float.MinValue = 本会话还没有图）
         private float _lastPicRight = float.MinValue;
-        private readonly System.Collections.Generic.List<string> _phoneShapeNames = new System.Collections.Generic.List<string>();   // 本会话插入的图片 Shape 名（自定义撤销）
         private float _lastPicTop;
         // 轮询最后记住的选区坐标（图片插入时 Selection/ActiveCell 双失败的兜底）
         internal float _lastAnchorLeft;
@@ -211,24 +208,6 @@ namespace CustomToolbar2
         public override void ResetPhoneSession()
         {
             _lastPicRight = float.MinValue;   // 会话重置：图片接龙清零
-        }
-
-        // 自定义撤销：删除本会话最后插入的手机图片（COM 插入不进 Excel 撤销栈，
-        // Ctrl+Z 撤不掉——由手机网页「撤销上一张图片」按钮触发）
-        public override void UndoLastImage()
-        {
-            try
-            {
-                if (_phoneShapeNames.Count == 0) { return; }
-                string name = _phoneShapeNames[_phoneShapeNames.Count - 1];
-                _phoneShapeNames.RemoveAt(_phoneShapeNames.Count - 1);
-                Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
-                Excel.Shape sh = ws.Shapes.Item(name);
-                sh.Delete();
-                _lastPicRight = float.MinValue;                // 接龙清零（下次从选区起）
-                Connect.Log("UndoLastImage(excel) ok: " + name);
-            }
-            catch (Exception ex) { Connect.Log("UndoLastImage(excel) failed: " + ex.Message); }
         }
 
         // 手机会话（Excel）：多格拦截判定 —— 选中区域含合并格（MergeCells）→ 当单格放行；
@@ -308,44 +287,48 @@ namespace CustomToolbar2
                         src = "last(" + left + "," + top + ") [" + ex.Message + "]";
                     }
                 }
-                // 📱 AddPicture 方案（v2.260 回归）：位置精确（直接锚定坐标，无中间闪现）、
-                //    多图接龙。撤销不走宿主栈（COM 插入不进 Excel 撤销栈，实测）——
-                //    由手机网页的「撤销上一张图片」按钮触发 UndoLastImage 删除。
-                float w = 300f, h = 225f;
+                // 📱 剪贴板粘贴方案：对 COM 的 Shapes.AddPicture，宿主的撤销栈不可靠
+                //    （Ctrl+Z 撤不掉），改用「图片放剪贴板 + 模拟 Ctrl+V」（宿主原生命令，
+                //    撤销 100% 可用），粘贴后把新图形移动到接龙位置。
+                int before = 0;
+                try { before = (app.ActiveSheet as Excel.Worksheet).Shapes.Count; } catch { }
+                // 图片放剪贴板（等比缩放到宽 ≤400px，粘贴后即为最终尺寸）
+                using (System.Drawing.Image img = System.Drawing.Image.FromFile(imagePath))
+                {
+                    float w = img.Width, h = img.Height;
+                    if (w > 400f) { h = h * 400f / w; w = 400f; }
+                    Clipboard.SetImage(new System.Drawing.Bitmap(img, Math.Max(1, (int)w), Math.Max(1, (int)h)));
+                }
+                // 关闭屏幕刷新：粘贴的图片先落在屏幕中间，移动到接龙位置的过程不闪现
+                bool su = true;
+                try { su = app.ScreenUpdating; app.ScreenUpdating = false; } catch { }
                 try
                 {
-                    using (System.Drawing.Image im = System.Drawing.Image.FromFile(imagePath))
-                    {
-                        w = im.Width * 0.75f;
-                        h = im.Height * 0.75f;
-                        if (w > 400f) { h = h * 400f / w; w = 400f; }
-                    }
-                }
-                catch { }
-                Excel.Shape sh = null;
-                for (int attempt = 0; attempt < 2 && sh == null; attempt++)
-                {
+                    // 模拟 Ctrl+V（宿主前台已由 BringHostToFront 保证）
+                    Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
+                    System.Threading.Thread.Sleep(300);            // 等宿主完成粘贴
+                    Excel.Shape sh = null;
                     try
                     {
-                        sh = (app.ActiveSheet as Excel.Worksheet).Shapes.AddPicture(
-                            imagePath, Microsoft.Office.Core.MsoTriState.msoFalse,
-                            Microsoft.Office.Core.MsoTriState.msoTrue, left, top, w, h);
+                        Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
+                        if (ws.Shapes.Count > before) { sh = ws.Shapes.Item(ws.Shapes.Count); }   // 最后一个 = 新粘贴的
                     }
-                    catch
+                    catch { }
+                    if (sh == null)
                     {
-                        if (attempt == 1) { throw; }
-                        System.Threading.Thread.Sleep(150);
+                        Connect.Log("InsertImage(excel) failed: paste produced no shape");
+                        return false;
                     }
+                    try { if (sh.Width > 400) { sh.Height = sh.Height * 400f / sh.Width; sh.Width = 400f; } } catch { }
+                    sh.Left = left; sh.Top = top;                  // 移动到接龙位置（移动不进撤销栈，无碍撤销图片）
+                    _lastPicRight = left + sh.Width;               // 记录本张右边界（下一张接龙）
+                    _lastPicTop = top;
+                    Connect.Log("InsertImage(excel) ok: src=" + src + " left=" + left + " top=" + top);
                 }
-                try
+                finally
                 {
-                    sh.Name = "PhoneImg_" + System.Guid.NewGuid().ToString("N").Substring(0, 8);
-                    _phoneShapeNames.Add(sh.Name);                 // 自定义撤销名单
+                    try { app.ScreenUpdating = su; } catch { }     // 恢复刷新（图片直接出现在接龙位置）
                 }
-                catch { }
-                _lastPicRight = left + sh.Width;               // 记录本张右边界（下一张接龙）
-                _lastPicTop = top;
-                Connect.Log("InsertImage(excel) ok: src=" + src + " left=" + left + " top=" + top);
                 return true;
             }
             catch (Exception ex) { Connect.Log("InsertImage(excel) failed: " + ex.Message); return false; }
