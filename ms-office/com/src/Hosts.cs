@@ -232,25 +232,61 @@ namespace CustomToolbar2
             {
                 // 🔴 执行时再校验一次：真多格/多区选中 → 静默拒绝（合并格放行）
                 if (ExcelPhoneBlocked()) { return true; }
-                // 🔴 用 dynamic 读 ActiveCell（WPS 对象不支持 PIA Range 接口强转）。
-                // pos/del 相对**格完整内容**开头（手机输入框镜像 = 格内容），换行算 1 个字符。
-                // 合并格：ActiveCell/Value 都作用于合并格（值存在左上格），无需特殊处理。
                 dynamic cell = app.ActiveCell;
                 string cur = Convert.ToString(cell.Value) ?? "";
+                // 本地先算出新内容（回传手机镜像用）
                 int at = Math.Min(pos, cur.Length);
-                if (del > 0)
+                string cur2 = cur;
+                if (del > 0) { int d = Math.Min(del, cur2.Length - at); if (d > 0) { cur2 = cur2.Remove(at, d); } }
+                if (!string.IsNullOrEmpty(text)) { cur2 = cur2.Insert(Math.Min(at, cur2.Length), text); }
+                // 📱 撤销支持（2026-11-16）：末尾区域的打字/退格（绝大多数场景）改用
+                // 「模拟用户编辑」：F2 进编辑 → Backspace 删 → 剪贴板粘贴 → 回车提交，
+                // 原子注入一批。真实用户操作进撤销栈（Ctrl+Z 可撤销文字）。
+                // 中间定位的复杂编辑（少见）仍用对象模型 cell.Value（不可撤销，降级）。
+                bool tailEdit = (del > 0) ? (pos + del >= cur.Length) : (pos >= cur.Length);
+                if (!tailEdit)
                 {
-                    int d = Math.Min(del, cur.Length - at);
-                    if (d > 0) { cur = cur.Remove(at, d); }
+                    cell.Value = cur2;                             // 降级：中间复杂编辑（不撤销）
+                    if (!string.IsNullOrEmpty(text) && text.Contains("\n")) { try { cell.WrapText = true; } catch { } }
+                    newValue = cur2;
+                    return true;
                 }
-                if (!string.IsNullOrEmpty(text)) { cur = cur.Insert(Math.Min(at, cur.Length), text); }
-                cell.Value = cur;
-                newValue = cur;     // 写回后的格内容回传给手机（保持镜像一致）
-                // 内容含换行时开启自动换行显示（否则 \n 在格里不可见）
-                if (!string.IsNullOrEmpty(text) && text.Contains("\n"))
+                // ① 剪贴板放新文字（Clear+重试，防连续会话冲突——图片同款教训）
+                if (!string.IsNullOrEmpty(text))
                 {
-                    try { cell.WrapText = true; } catch { }
+                    for (int r = 0; r < 3; r++)
+                    {
+                        try { System.Windows.Forms.Clipboard.Clear(); } catch { }
+                        System.Threading.Thread.Sleep(50);
+                        try { System.Windows.Forms.Clipboard.SetText(text.Replace("\r\n", "\n")); break; }
+                        catch { System.Threading.Thread.Sleep(200); }
+                    }
                 }
+                // ② 文本含换行 → 预开自动换行（设置不改内容、不清撤销栈）
+                if (!string.IsNullOrEmpty(text) && text.Contains("\n")) { try { cell.WrapText = true; } catch { } }
+                // ③ 非 UI 线程原子注入：F2 进编辑 → Backspace×del → Ctrl+V → 回车提交
+                int dels = Math.Min(del, cur.Length - Math.Min(pos, cur.Length));
+                int addr0 = cell.Row, col0 = cell.Column;
+                string addr = ColName(col0) + addr0;
+                string before = cur;
+                PhoneInput.SuppressBump(1600);                     // 模拟/回位产生的选区事件（覆盖 1.6s）
+                Defer.TypeOnPool(() =>
+                {
+                    Typing.PressVirtualKey(0x71);                  // F2: 进编辑态（光标在末尾）
+                    for (int b = 0; b < dels; b++) { Typing.PressVirtualKey(0x08); }   // Backspace×del（末尾删）
+                    if (!string.IsNullOrEmpty(text)) { Typing.PressCombo(0x11, 0x56); }   // Ctrl+V 粘贴
+                    Typing.PressVirtualKey(0x0D);                  // 回车提交 = 用户编辑 → 可撤销
+                }, 150);
+                // ④ 校验 + 选区回位（Enter 会把活动格下挪）
+                Defer.Run(() =>
+                {
+                    try { app.Range[addr].Select(); } catch { }
+                    string after = "";
+                    try { after = Convert.ToString(app.Range[addr].Value2); } catch { }
+                    Connect.Log("PhoneTextOp(excel typed) " + addr + " before=" + before.Length + " after=" + after.Length +
+                        (after != before ? " (changed ok)" : " (NO CHANGE — 编辑态被占用?)"));
+                }, 1200);
+                newValue = cur2;     // 本地计算的新内容回传手机（保持镜像一致）
                 return true;
             }
             catch (Exception ex) { Connect.Log("PhoneTextOp(excel) failed: " + ex.Message); ResetPhoneSession(); return false; }
