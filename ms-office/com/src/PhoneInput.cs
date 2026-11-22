@@ -72,6 +72,12 @@ namespace CustomToolbar2
             _suppressBumpUntilTick = Environment.TickCount + ms;
         }
 
+        // 抑制窗口是否生效（probe 用：模拟编辑的 Enter 下移/回位期间，addr 瞬时变化不触发换格重置）
+        internal static bool IsSuppressActive
+        {
+            get { return Environment.TickCount - _suppressBumpUntilTick < 0; }
+        }
+
         private static void EnqueueOp(PhoneOp op, int phoneSeq)
         {
             // 注意：这里**不做** seq 过期丢弃 —— 快速连续删除时，模拟退格引发的宿主

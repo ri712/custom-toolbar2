@@ -1714,6 +1714,11 @@ namespace CustomToolbar2
                         if (eh != null) { eh.RememberAnchor(l, t); }
                         if (_phoneLastAddr != null && addr != _phoneLastAddr)
                         {
+                            // ⚠️ 模拟编辑的 Enter 会让活动格瞬时下移、随后序列内 ↑ 回位——
+                            //    这个 150ms 窗口里的 addr 变化不是用户换格，忽略（回位后
+                            //    addr 恢复原值，与缓存相同则不触发重置），否则手机输入框
+                            //    会被误清空（用户感知：光标跳到下方格、无法继续输入）
+                            if (PhoneInput.IsSuppressActive) { return; }
                             mHost.ResetPhoneSession();
                             // ⚠️ 顺序关键：先发布格内容，再递增 seq —— 保证 /state 读到的
                             //    seq 与 text 永远配套（否则手机会载入「新 seq + 旧内容」并卡住）
