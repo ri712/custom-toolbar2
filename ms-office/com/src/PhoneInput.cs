@@ -856,40 +856,4 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         }, () => _suppressDeactivate = false);
     }
 
-    // 静态版：▼ 独立按钮回调用——列表出现在鼠标处，选哪项立即应用（保留当前行距值）
-    internal static void ShowList(System.Drawing.Point at, Func<int, double> getVal, Action<int, double> apply, Action onClosed = null)
-    {
-        var list = new System.Windows.Forms.Form
-        {
-            FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
-            StartPosition = System.Windows.Forms.FormStartPosition.Manual,
-            TopMost = true,
-            ShowInTaskbar = false,
-            BackColor = System.Drawing.Color.White,
-        };
-        int y = 0;
-        for (int i = 0; i < RuleNames.Length; i++)
-        {
-            var item = new System.Windows.Forms.Label
-            {
-                Text = RuleNames[i], AutoSize = false, Size = new System.Drawing.Size(130, 24),
-                BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle,
-                BackColor = System.Drawing.Color.White,
-                TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
-                Location = new System.Drawing.Point(0, y),
-                Cursor = System.Windows.Forms.Cursors.Hand,
-                Margin = new System.Windows.Forms.Padding(0),
-            };
-            int idx = i;
-            item.Click += (s, e) => { apply(idx, getVal(idx)); list.Close(); };
-            item.MouseEnter += (s, e) => item.BackColor = System.Drawing.Color.FromArgb(225, 238, 252);
-            item.MouseLeave += (s, e) => item.BackColor = System.Drawing.Color.White;
-            list.Controls.Add(item);
-            y += 24;
-        }
-        list.ClientSize = new System.Drawing.Size(130, y);
-        list.Location = new System.Drawing.Point(at.X + 8, at.Y + 22);
-        list.Deactivate += (s, e) => list.Close();
-        list.Show();
-    }
 }
