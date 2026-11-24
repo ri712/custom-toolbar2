@@ -749,8 +749,23 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             bool ok = (e.KeyChar >= '0' && e.KeyChar <= '9') || e.KeyChar == '.' || e.KeyChar == 8;
             if (!ok) { e.Handled = true; }
         };
+        // 键盘上下键：数值增减（用户要求）
+        _value.KeyDown += (s, e) =>
+        {
+            if (e.KeyCode == System.Windows.Forms.Keys.Up) { Adjust(1); e.Handled = true; e.SuppressKeyPress = true; }
+            else if (e.KeyCode == System.Windows.Forms.Keys.Down) { Adjust(-1); e.Handled = true; e.SuppressKeyPress = true; }
+        };
         _value.TextChanged += (s, e) => { if (!_loading) { ApplyNow(); } };
         flow.Controls.Add(_value);
+        // 数值框右侧的上下小按钮（spinner 样式，用户要求）
+        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(16, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
+        var upBtn = new System.Windows.Forms.Button { Text = "▲", Size = new System.Drawing.Size(16, 11), Location = new System.Drawing.Point(0, 0), Font = new System.Drawing.Font("Arial", 6f), Margin = new System.Windows.Forms.Padding(0) };
+        var downBtn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(16, 11), Location = new System.Drawing.Point(0, 11), Font = new System.Drawing.Font("Arial", 6f), Margin = new System.Windows.Forms.Padding(0) };
+        upBtn.Click += (s, e) => Adjust(1);
+        downBtn.Click += (s, e) => Adjust(-1);
+        spin.Controls.Add(upBtn);
+        spin.Controls.Add(downBtn);
+        flow.Controls.Add(spin);
         _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 5, 6, 0) };
         flow.Controls.Add(_lblUnit);
         Controls.Add(flow);
@@ -786,6 +801,18 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         {
             _value.Text = (_rule == 5) ? "1.5" : (_rule == 4 ? "28" : "12");
         }
+    }
+
+    // 数值增减（▲▼按钮与键盘上下键共用）：增量 = 磅 1 / 倍 0.5，钳制 0.1~500，写回文本触发应用
+    private void Adjust(int sign)
+    {
+        double inc = (_rule == 5) ? 0.5 : 1.0;
+        double cur;
+        if (!double.TryParse(_value.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out cur)) { cur = (_rule == 5) ? 1.5 : 28; }
+        double v = Math.Max(0.1, Math.Min(500, cur + sign * inc));
+        string fmt = (_rule == 5) ? "0.##" : "0";
+        string txt = v.ToString(fmt, System.Globalization.CultureInfo.InvariantCulture);
+        if (txt != _value.Text) { _value.Text = txt; }     // 相同时不写，避免触发一次多余的应用
     }
 
     private void ApplyNow()
