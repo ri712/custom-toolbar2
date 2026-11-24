@@ -760,9 +760,9 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         // 数值框右侧的上下小按钮（spinner 样式，用户要求）
         // spinner 横排（用户要求：^ 的反方向符号加到按钮的后面）——▲ 在前，▼ 紧随其后
         // spinner 纵向排列（用户要求）：▲ 上、▼ 下，叠放贴在数值框右侧
-        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(36, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
-        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(36, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
-        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(36, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(44, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
+        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
         upBtn.Click += (s, e) => Adjust(1);
         downBtn.Click += (s, e) => Adjust(-1);
         spin.Controls.Add(upBtn);
