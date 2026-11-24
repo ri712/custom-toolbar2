@@ -1553,8 +1553,8 @@ namespace CustomToolbar2
                     return Tuple.Create(0, 12.0);
                 };
                 Action<int, double> apply = (rule, value) => mHost.ApplyLineSpacing(rule, value);
-                LineSpacingForm.Toggle(getCur, apply);
-                try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdLineSpacing"); } } catch { }
+                Action refresh = () => { try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdLineSpacing"); } } catch { } };
+                LineSpacingForm.Toggle(getCur, apply, refresh);   // 显示/关闭（含失焦）都刷新按钮按下态
             }
             catch (Exception ex) { Log("OnLineSpacing failed: " + ex.Message); }
         }

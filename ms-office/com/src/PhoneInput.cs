@@ -697,12 +697,13 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     // mGet: (out rule, out value) 的包装；mApply: (rule, value)
     internal static bool IsVisible { get { return _inst != null && !_inst.IsDisposed; } }
 
-    public static void Toggle(Func<Tuple<int, double>> getCur, Action<int, double> apply)
+    public static void Toggle(Func<Tuple<int, double>> getCur, Action<int, double> apply, Action onClosed = null)
     {
-        if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; return; }
+        if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; if (onClosed != null) { onClosed(); } return; }
         _inst = new LineSpacingForm(getCur, apply);
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
         _inst.Location = new System.Drawing.Point(p.X + 8, p.Y + 22);
+        if (onClosed != null) { _inst.FormClosed += (s, e) => onClosed(); }   // 失焦/任意方式关闭都要刷新按钮按下态
         _inst.Show();
         _inst.Activate();
     }
