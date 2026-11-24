@@ -760,9 +760,9 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         // 数值框右侧的上下小按钮（spinner 样式，用户要求）
         // spinner 横排（用户要求：^ 的反方向符号加到按钮的后面）——▲ 在前，▼ 紧随其后
         // spinner 纵向排列（用户要求）：▲ 上、▼ 下，叠放贴在数值框右侧
-        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(44, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
-        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
-        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(44, 30), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
+        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 15), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 15), Location = new System.Drawing.Point(0, 15), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
         upBtn.Click += (s, e) => Adjust(1);
         downBtn.Click += (s, e) => Adjust(-1);
         spin.Controls.Add(upBtn);
@@ -820,15 +820,15 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     // 手绘三角箭头位图（字体方案在 11px 高按钮里会被裁成横条，改用像素级绘制）
     private static System.Drawing.Bitmap MakeArrow(bool up)
     {
-        var bmp = new System.Drawing.Bitmap(16, 8);        // 放大：更醒目
+        var bmp = new System.Drawing.Bitmap(20, 10);       // 放大：更醒目（按钮 15 高适配）
         using (var g = System.Drawing.Graphics.FromImage(bmp))
         {
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using (var br = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(50, 50, 50)))
             {
                 System.Drawing.PointF[] pts = up
-                    ? new[] { new System.Drawing.PointF(1f, 7f), new System.Drawing.PointF(15f, 7f), new System.Drawing.PointF(8f, 1f) }
-                    : new[] { new System.Drawing.PointF(1f, 1f), new System.Drawing.PointF(15f, 1f), new System.Drawing.PointF(8f, 7f) };
+                    ? new[] { new System.Drawing.PointF(1f, 9f), new System.Drawing.PointF(19f, 9f), new System.Drawing.PointF(10f, 1f) }
+                    : new[] { new System.Drawing.PointF(1f, 1f), new System.Drawing.PointF(19f, 1f), new System.Drawing.PointF(10f, 9f) };
                 g.FillPolygon(br, pts);
             }
         }
