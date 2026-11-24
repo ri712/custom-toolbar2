@@ -733,7 +733,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle,
             BackColor = System.Drawing.Color.White,
             TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
-            Margin = new System.Windows.Forms.Padding(3, 6, 0, 0),
+            Margin = new System.Windows.Forms.Padding(3, 9, 0, 0),
             Cursor = System.Windows.Forms.Cursors.Hand,
         };
         _ruleText.Click += (s, e) => ShowList();
