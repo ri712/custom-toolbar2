@@ -725,7 +725,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         FormClosed += (s, e) => _inst = null;
 
         var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 6, 3, 0) });
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 5, 3, 0) });
         // 自定义下拉面板（高 22，点击浮出选项列表）
         _ruleText = new System.Windows.Forms.Label
         {
