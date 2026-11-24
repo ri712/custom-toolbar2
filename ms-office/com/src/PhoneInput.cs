@@ -758,9 +758,12 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _value.TextChanged += (s, e) => { if (!_loading) { ApplyNow(); } };
         flow.Controls.Add(_value);
         // 数值框右侧的上下小按钮（spinner 样式，用户要求）
-        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(16, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
-        var upBtn = new System.Windows.Forms.Button { Text = "▲", Size = new System.Drawing.Size(16, 11), Location = new System.Drawing.Point(0, 0), Font = new System.Drawing.Font("Arial", 6f), Margin = new System.Windows.Forms.Padding(0) };
-        var downBtn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(16, 11), Location = new System.Drawing.Point(0, 11), Font = new System.Drawing.Font("Arial", 6f), Margin = new System.Windows.Forms.Padding(0) };
+        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
+        var upBtn = new System.Windows.Forms.Button { Text = "▲", Size = new System.Drawing.Size(26, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat };
+        var downBtn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat };
+        // 箭头铺满按钮（▲▼ 用字体默认渲染压满了，不再缩字）
+        upBtn.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+        downBtn.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
         upBtn.Click += (s, e) => Adjust(1);
         downBtn.Click += (s, e) => Adjust(-1);
         spin.Controls.Add(upBtn);
