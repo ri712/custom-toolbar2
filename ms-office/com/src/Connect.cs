@@ -1565,6 +1565,12 @@ namespace CustomToolbar2
                 int oldRule;
                 double v;
                 if (!mHost.GetLineSpacing(out oldRule, out v)) { v = 12.0; }   // 切换规则时保留当前行距值
+                if (rule == 99)
+                {
+                    // 「调整数值…」：弹数值输入浮窗（按当前规则的单位/精度），确定后应用
+                    NumInputForm.Show(oldRule, v, (nv) => mHost.ApplyLineSpacing(oldRule, nv));
+                    return;
+                }
                 mHost.ApplyLineSpacing(rule, v);
                 try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdLineSpacing"); } } catch { }   // 菜单项数值刷新
             }

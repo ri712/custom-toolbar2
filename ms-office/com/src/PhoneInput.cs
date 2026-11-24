@@ -681,3 +681,47 @@ internal class HintForm : System.Windows.Forms.Form
 }
 
 
+// ------------------------------------------------ 行距数值输入浮窗（菜单「调整数值…」点击后出现）
+internal class NumInputForm : System.Windows.Forms.Form
+{
+    private System.Windows.Forms.NumericUpDown _num;
+    private Action<double> _apply;
+
+    public static void Show(int rule, double cur, Action<double> apply)
+    {
+        NumInputForm f = new NumInputForm(rule, cur, apply);
+        System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
+        f.Location = new System.Drawing.Point(p.X + 8, p.Y + 22);
+        f.Show();
+        f.Activate();
+    }
+
+    public NumInputForm(int rule, double cur, Action<double> apply)
+    {
+        _apply = apply;
+        FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+        StartPosition = System.Windows.Forms.FormStartPosition.Manual;
+        TopMost = true;
+        ShowInTaskbar = false;
+        BackColor = System.Drawing.Color.White;
+        AutoSize = true;
+        AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        Padding = new System.Windows.Forms.Padding(6, 0, 6, 0);
+        Font = new System.Drawing.Font("Microsoft YaHei UI", 12f);
+        bool byMulti = (rule == 5);
+        string unit = byMulti ? "倍" : "磅";
+
+        var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "数值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 4, 3, 0) });
+        _num = new System.Windows.Forms.NumericUpDown { Width = 90, Minimum = 0.1M, Maximum = 500M, Increment = byMulti ? 0.5M : 1M, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
+        _num.DecimalPlaces = byMulti ? 2 : 0;            // 固定值/最小值 = 整数磅；多倍 = 小数倍
+        flow.Controls.Add(_num);
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = unit, AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 4, 6, 0) });
+        var ok = new System.Windows.Forms.Button { Text = "确定", Width = 64, Height = 30 };
+        ok.Click += (s, e) => { _apply((double)_num.Value); Close(); };
+        flow.Controls.Add(ok);
+        Controls.Add(flow);
+        Deactivate += (s, e) => Close();
+        try { _num.Value = (decimal)Math.Max(0.1, Math.Min(500, cur)); } catch { }
+    }
+}

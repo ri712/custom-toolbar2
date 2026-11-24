@@ -108,6 +108,8 @@
             <button id="lsAtLeast" getLabel="GetLineSpacingLabel" onAction="OnLineSpacingMenu" tag="3"/>
             <button id="lsExactly" getLabel="GetLineSpacingLabel" onAction="OnLineSpacingMenu" tag="4"/>
             <button id="lsMultiple" getLabel="GetLineSpacingLabel" onAction="OnLineSpacingMenu" tag="5"/>
+            <menuSeparator id="lsSep2"/>
+            <button id="lsCustom" label="调整数值…" onAction="OnLineSpacingMenu" tag="99"/>
           </menu>
           <button id="cmdParagraphDialog" label="段落设置" onAction="OnMso" tag="ParagraphDialog"/>
         </group>
