@@ -105,9 +105,9 @@
             <button id="ls15" label="1.5 倍行距" onAction="OnLineSpacingMenu" tag="1"/>
             <button id="lsDouble" label="2 倍行距" onAction="OnLineSpacingMenu" tag="2"/>
             <menuSeparator id="lsSep1"/>
-            <button id="lsAtLeast" label="最小值" onAction="OnLineSpacingMenu" tag="3"/>
-            <button id="lsExactly" label="固定值" onAction="OnLineSpacingMenu" tag="4"/>
-            <button id="lsMultiple" label="多倍行距" onAction="OnLineSpacingMenu" tag="5"/>
+            <button id="lsAtLeast" getLabel="GetLineSpacingLabel" onAction="OnLineSpacingMenu" tag="3"/>
+            <button id="lsExactly" getLabel="GetLineSpacingLabel" onAction="OnLineSpacingMenu" tag="4"/>
+            <button id="lsMultiple" getLabel="GetLineSpacingLabel" onAction="OnLineSpacingMenu" tag="5"/>
           </menu>
           <button id="cmdParagraphDialog" label="段落设置" onAction="OnMso" tag="ParagraphDialog"/>
         </group>

@@ -1539,6 +1539,22 @@ namespace CustomToolbar2
         }
 
         // 行距下拉菜单（Word，单元格对齐方式同款样式）：选哪项立即应用，改规则时保留当前值
+        // 行距菜单项的动态标签：带当前数值（用户要求菜单里显示数值）
+        public string GetLineSpacingLabel(Office.IRibbonControl control)
+        {
+            try
+            {
+                int rule;
+                double v;
+                if (!mHost.GetLineSpacing(out rule, out v)) { v = 12.0; }
+                if (rule == 3) { return "最小值 (" + Math.Round(v, 0) + " 磅)"; }
+                if (rule == 4) { return "固定值 (" + Math.Round(v, 0) + " 磅)"; }
+                if (rule == 5) { return "多倍行距 (" + Math.Round(v / 12.0, 2) + " 倍)"; }
+                return "固定值 (28 磅)";
+            }
+            catch { return "固定值 (28 磅)"; }
+        }
+
         public void OnLineSpacingMenu(Office.IRibbonControl control)
         {
             try
@@ -1550,6 +1566,7 @@ namespace CustomToolbar2
                 double v;
                 if (!mHost.GetLineSpacing(out oldRule, out v)) { v = 12.0; }   // 切换规则时保留当前行距值
                 mHost.ApplyLineSpacing(rule, v);
+                try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdLineSpacing"); } } catch { }   // 菜单项数值刷新
             }
             catch (Exception ex) { Log("OnLineSpacingMenu failed: " + ex.Message); }
         }
