@@ -38,6 +38,9 @@ namespace CustomToolbar2
         public virtual bool GetLineSpacing(out int rule, out double value) { rule = 0; value = 0; return false; }
         public virtual void ApplyLineSpacing(int rule, double value) { }
 
+        // 把焦点移回文档编辑区（浮窗关闭后调用——点击工具栏关闭浮窗时焦点停在 ribbon）
+        public virtual void FocusDocument() { }
+
         // 宿主程序路径 —— 用来区分 WPS 与 MS Office（两者 Application.Name 都叫 "Microsoft Excel"）
         public virtual string AppPath
         {
@@ -728,6 +731,12 @@ namespace CustomToolbar2
                 Connect.Log("ApplyLineSpacing(word): rule=" + rule + " value=" + value);
             }
             catch (Exception ex) { Connect.Log("ApplyLineSpacing(word) failed: " + ex.Message); }
+        }
+
+        public override void FocusDocument()
+        {
+            try { app.Activate(); Connect.Log("FocusDocument(word) ok"); }
+            catch (Exception ex) { Connect.Log("FocusDocument(word) failed: " + ex.Message); }
         }
 
         public override bool PhoneTextOp(int pos, int del, string text, out string newValue)
