@@ -725,7 +725,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         FormClosed += (s, e) => _inst = null;
 
         var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 5, 3, 0) });
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 8, 3, 0) });
         // 自定义下拉面板（高 22，点击浮出选项列表）
         _ruleText = new System.Windows.Forms.Label
         {
@@ -741,7 +741,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 0, 0, 0) };
         btn.Click += (s, e) => ShowList();
         flow.Controls.Add(btn);
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 5, 3, 0) });
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 3, 3, 0) });
         // 数值框（单行 TextBox 高 22，KeyPress 过滤数字）
         _value = new System.Windows.Forms.TextBox { Width = 80, Height = 22, BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
         _value.KeyPress += (s, e) =>
@@ -768,7 +768,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         spin.Controls.Add(upBtn);
         spin.Controls.Add(downBtn);
         flow.Controls.Add(spin);
-        _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 5, 6, 0) };
+        _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 3, 6, 0) };
         flow.Controls.Add(_lblUnit);
         Controls.Add(flow);
 
