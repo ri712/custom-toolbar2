@@ -733,7 +733,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle,
             BackColor = System.Drawing.Color.White,
             TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
-            Margin = new System.Windows.Forms.Padding(3, 0, 0, 0),
+            Margin = new System.Windows.Forms.Padding(3, 3, 0, 0),
             Cursor = System.Windows.Forms.Cursors.Hand,
         };
         _ruleText.Click += (s, e) => ShowList();
@@ -743,7 +743,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         flow.Controls.Add(btn);
         flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 5, 3, 0) });
         // 数值框（单行 TextBox 高 22，KeyPress 过滤数字）
-        _value = new System.Windows.Forms.TextBox { Width = 80, Height = 22, BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
+        _value = new System.Windows.Forms.TextBox { Width = 80, Height = 22, BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle, Margin = new System.Windows.Forms.Padding(3, 3, 3, 0) };
         _value.KeyPress += (s, e) =>
         {
             bool ok = (e.KeyChar >= '0' && e.KeyChar <= '9') || e.KeyChar == '.' || e.KeyChar == 8;
