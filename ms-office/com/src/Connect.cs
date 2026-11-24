@@ -1552,8 +1552,15 @@ namespace CustomToolbar2
                 };
                 Action<int, double> apply = (rule, value) => mHost.ApplyLineSpacing(rule, value);
                 LineSpacingForm.Toggle(getCur, apply);
+                try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdLineSpacing"); } } catch { }
             }
             catch (Exception ex) { Log("OnLineSpacing failed: " + ex.Message); }
+        }
+
+        // 行距按钮的按下效果：浮窗显示中 = 按下（toggleButton getPressed）
+        public bool GetLineSpacingPressed(Office.IRibbonControl control)
+        {
+            return LineSpacingForm.IsVisible;
         }
 
         private bool _phoneSeen;
