@@ -715,16 +715,19 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         AutoSize = true;
         AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         Padding = new System.Windows.Forms.Padding(10);
+        Font = new System.Drawing.Font("Microsoft YaHei UI", 12f);   // 用户要求：字号调大（子控件统一继承）
+        Deactivate += (s, e) => Close();                             // 用户要求：点其它地方（失焦）即消失
+        FormClosed += (s, e) => _inst = null;
 
         var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 8, 3, 0) });
-        _rule = new System.Windows.Forms.ComboBox { DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList, Width = 96 };
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 10, 3, 0) });
+        _rule = new System.Windows.Forms.ComboBox { DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList, Width = 130 };
         foreach (var n in RuleNames) { _rule.Items.Add(n); }
         flow.Controls.Add(_rule);
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(10, 8, 3, 0) });
-        _value = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M };
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(10, 10, 3, 0) });
+        _value = new System.Windows.Forms.NumericUpDown { Width = 90, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M };
         flow.Controls.Add(_value);
-        var close = new System.Windows.Forms.Button { Text = "✕", Width = 28, Height = 24 };
+        var close = new System.Windows.Forms.Button { Text = "✕", Width = 32, Height = 30 };
         close.Click += (s, e) => Close();
         flow.Controls.Add(close);
         Controls.Add(flow);
