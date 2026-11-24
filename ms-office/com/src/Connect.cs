@@ -1538,10 +1538,8 @@ namespace CustomToolbar2
             catch (Exception ex) { Log("OnPhoneInput failed: " + ex.Message); }
         }
 
-        // 行距浮窗（Word）：按钮下方出现，下拉/设置值立即生效；再点按钮或失焦关闭。
-        // ⚠️ XML 里是 toggleButton——回调签名必须带 pressed 参数（v2.2 记忆：签名
-        //    不匹配时宿主静默不调用，浮窗就不会出现）
-        public void OnLineSpacing(Office.IRibbonControl control, bool pressed)
+        // 行距浮窗（Word）：splitButton 主按钮点击 → 浮窗出现；▼ 展开快捷菜单
+        public void OnLineSpacing(Office.IRibbonControl control)
         {
             try
             {
@@ -1564,10 +1562,20 @@ namespace CustomToolbar2
             catch (Exception ex) { Log("OnLineSpacing failed: " + ex.Message); }
         }
 
-        // 行距按钮的按下效果：浮窗显示中 = 按下（toggleButton getPressed）
-        public bool GetLineSpacingPressed(Office.IRibbonControl control)
+        // 行距快捷菜单（▼）：选哪项立即应用，切换规则时保留当前值
+        public void OnLineSpacingMenu(Office.IRibbonControl control)
         {
-            return LineSpacingForm.IsVisible;
+            try
+            {
+                if (mHost == null) { Log("OnLineSpacingMenu: 无宿主"); return; }
+                int rule;
+                if (!int.TryParse((string)control.Tag, out rule)) { return; }
+                int oldRule;
+                double v;
+                if (!mHost.GetLineSpacing(out oldRule, out v)) { v = 12.0; }
+                mHost.ApplyLineSpacing(rule, v);
+            }
+            catch (Exception ex) { Log("OnLineSpacingMenu failed: " + ex.Message); }
         }
 
         private bool _phoneSeen;
