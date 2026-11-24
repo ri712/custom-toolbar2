@@ -847,13 +847,39 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     private void ShowList()
     {
         _suppressDeactivate = true;                      // 列表获得焦点时浮窗"失焦"是被动的，不关闭
-        System.Drawing.Point pt = _ruleText.PointToScreen(new System.Drawing.Point(0, _ruleText.Height));
-        ShowList(pt, (rule) => (rule == 5) ? 1.5 : 12.0, (rule, val) =>
+        var list = new System.Windows.Forms.Form
         {
-            SetRule(rule);
-            if (rule >= 3) { _value.Text = ((rule == 5) ? Math.Round(val / 12.0, 2) : Math.Round(val, 1)).ToString(System.Globalization.CultureInfo.InvariantCulture); }
-            ApplyNow();
-        }, () => _suppressDeactivate = false);
+            FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
+            StartPosition = System.Windows.Forms.FormStartPosition.Manual,
+            TopMost = true,
+            ShowInTaskbar = false,
+            BackColor = System.Drawing.Color.White,
+        };
+        int y = 0;
+        for (int i = 0; i < RuleNames.Length; i++)
+        {
+            var item = new System.Windows.Forms.Label
+            {
+                Text = RuleNames[i], AutoSize = false, Size = new System.Drawing.Size(130, 24),
+                BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle,
+                BackColor = System.Drawing.Color.White,
+                TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
+                Location = new System.Drawing.Point(0, y),
+                Cursor = System.Windows.Forms.Cursors.Hand,
+                Margin = new System.Windows.Forms.Padding(0),
+            };
+            int idx = i;
+            item.Click += (s, e) => { SetRule(idx); ApplyNow(); list.Close(); };
+            item.MouseEnter += (s, e) => item.BackColor = System.Drawing.Color.FromArgb(225, 238, 252);
+            item.MouseLeave += (s, e) => item.BackColor = System.Drawing.Color.White;
+            list.Controls.Add(item);
+            y += 24;
+        }
+        list.ClientSize = new System.Drawing.Size(130, y);
+        System.Drawing.Point pt = _ruleText.PointToScreen(new System.Drawing.Point(0, _ruleText.Height));
+        list.Location = pt;
+        list.Deactivate += (s, e) => list.Close();
+        list.Show(this);
     }
 
 }
