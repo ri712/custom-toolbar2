@@ -819,15 +819,15 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     // 手绘三角箭头位图（字体方案在 11px 高按钮里会被裁成横条，改用像素级绘制）
     private static System.Drawing.Bitmap MakeArrow(bool up)
     {
-        var bmp = new System.Drawing.Bitmap(12, 6);
+        var bmp = new System.Drawing.Bitmap(16, 8);        // 放大：更醒目
         using (var g = System.Drawing.Graphics.FromImage(bmp))
         {
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (var br = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(70, 70, 70)))
+            using (var br = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(50, 50, 50)))
             {
                 System.Drawing.PointF[] pts = up
-                    ? new[] { new System.Drawing.PointF(1f, 5f), new System.Drawing.PointF(11f, 5f), new System.Drawing.PointF(6f, 1f) }
-                    : new[] { new System.Drawing.PointF(1f, 1f), new System.Drawing.PointF(11f, 1f), new System.Drawing.PointF(6f, 5f) };
+                    ? new[] { new System.Drawing.PointF(1f, 7f), new System.Drawing.PointF(15f, 7f), new System.Drawing.PointF(8f, 1f) }
+                    : new[] { new System.Drawing.PointF(1f, 1f), new System.Drawing.PointF(15f, 1f), new System.Drawing.PointF(8f, 7f) };
                 g.FillPolygon(br, pts);
             }
         }
