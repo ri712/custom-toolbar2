@@ -725,7 +725,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         FormClosed += (s, e) => _inst = null;
 
         var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 8, 3, 0) });
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 5, 3, 0) });
         // 自定义下拉面板（高 22，点击浮出选项列表）
         _ruleText = new System.Windows.Forms.Label
         {
@@ -741,7 +741,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 0, 0, 0) };
         btn.Click += (s, e) => ShowList();
         flow.Controls.Add(btn);
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 3, 3, 0) });
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 5, 3, 0) });
         // 数值框（单行 TextBox 高 22，KeyPress 过滤数字）
         _value = new System.Windows.Forms.TextBox { Width = 80, Height = 22, BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
         _value.KeyPress += (s, e) =>
@@ -760,15 +760,15 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         // 数值框右侧的上下小按钮（spinner 样式，用户要求）
         // spinner 横排（用户要求：^ 的反方向符号加到按钮的后面）——▲ 在前，▼ 紧随其后
         // spinner 纵向排列（用户要求）：▲ 上、▼ 下，叠放贴在数值框右侧
-        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(44, 30), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
-        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 15), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
-        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 15), Location = new System.Drawing.Point(0, 15), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(44, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
+        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
         upBtn.Click += (s, e) => Adjust(1);
         downBtn.Click += (s, e) => Adjust(-1);
         spin.Controls.Add(upBtn);
         spin.Controls.Add(downBtn);
         flow.Controls.Add(spin);
-        _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 3, 6, 0) };
+        _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 5, 6, 0) };
         flow.Controls.Add(_lblUnit);
         Controls.Add(flow);
 
@@ -820,15 +820,15 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     // 手绘三角箭头位图（字体方案在 11px 高按钮里会被裁成横条，改用像素级绘制）
     private static System.Drawing.Bitmap MakeArrow(bool up)
     {
-        var bmp = new System.Drawing.Bitmap(20, 10);       // 放大：更醒目（按钮 15 高适配）
+        var bmp = new System.Drawing.Bitmap(16, 8);        // 适配 11px 高按钮
         using (var g = System.Drawing.Graphics.FromImage(bmp))
         {
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using (var br = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(50, 50, 50)))
             {
                 System.Drawing.PointF[] pts = up
-                    ? new[] { new System.Drawing.PointF(1f, 9f), new System.Drawing.PointF(19f, 9f), new System.Drawing.PointF(10f, 1f) }
-                    : new[] { new System.Drawing.PointF(1f, 1f), new System.Drawing.PointF(19f, 1f), new System.Drawing.PointF(10f, 9f) };
+                    ? new[] { new System.Drawing.PointF(1f, 7f), new System.Drawing.PointF(15f, 7f), new System.Drawing.PointF(8f, 1f) }
+                    : new[] { new System.Drawing.PointF(1f, 1f), new System.Drawing.PointF(15f, 1f), new System.Drawing.PointF(8f, 7f) };
                 g.FillPolygon(br, pts);
             }
         }
