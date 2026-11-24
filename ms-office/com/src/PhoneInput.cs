@@ -759,8 +759,8 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         flow.Controls.Add(_value);
         // 数值框右侧的上下小按钮（spinner 样式，用户要求）
         var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
-        var upBtn = new System.Windows.Forms.Button { Text = "▲", Size = new System.Drawing.Size(26, 11), Location = new System.Drawing.Point(0, 0), Font = new System.Drawing.Font("Arial", 8f), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Padding = new System.Windows.Forms.Padding(0) };
-        var downBtn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 11), Location = new System.Drawing.Point(0, 11), Font = new System.Drawing.Font("Arial", 8f), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Padding = new System.Windows.Forms.Padding(0) };
+        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(26, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(26, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
         // ⚠️ 11px 高的按钮装不下默认字号的 ▲▼（三角被裁成横条）——8pt 字号让三角完整落在按钮内
         upBtn.Click += (s, e) => Adjust(1);
         downBtn.Click += (s, e) => Adjust(-1);
@@ -814,6 +814,24 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         string fmt = (_rule == 5) ? "0.##" : "0";
         string txt = v.ToString(fmt, System.Globalization.CultureInfo.InvariantCulture);
         if (txt != _value.Text) { _value.Text = txt; }     // 相同时不写，避免触发一次多余的应用
+    }
+
+    // 手绘三角箭头位图（字体方案在 11px 高按钮里会被裁成横条，改用像素级绘制）
+    private static System.Drawing.Bitmap MakeArrow(bool up)
+    {
+        var bmp = new System.Drawing.Bitmap(12, 6);
+        using (var g = System.Drawing.Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var br = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(70, 70, 70)))
+            {
+                System.Drawing.PointF[] pts = up
+                    ? new[] { new System.Drawing.PointF(1f, 5f), new System.Drawing.PointF(11f, 5f), new System.Drawing.PointF(6f, 1f) }
+                    : new[] { new System.Drawing.PointF(1f, 1f), new System.Drawing.PointF(11f, 1f), new System.Drawing.PointF(6f, 5f) };
+                g.FillPolygon(br, pts);
+            }
+        }
+        return bmp;
     }
 
     private void ApplyNow()
