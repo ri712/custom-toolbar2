@@ -738,7 +738,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         };
         _ruleText.Click += (s, e) => ShowList();
         flow.Controls.Add(_ruleText);
-        var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 0, 0, 0) };
+        var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 6, 0, 0) };
         btn.Click += (s, e) => ShowList();
         flow.Controls.Add(btn);
         flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 5, 3, 0) });
