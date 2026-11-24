@@ -724,12 +724,12 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         FormClosed += (s, e) => _inst = null;
 
         var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 2, 3, 0) });
-        _rule = new System.Windows.Forms.ComboBox { DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList, Width = 130 };
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 4, 3, 0) });
+        _rule = new System.Windows.Forms.ComboBox { DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList, Width = 130, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
         foreach (var n in RuleNames) { _rule.Items.Add(n); }
         flow.Controls.Add(_rule);
         flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 4, 3, 0) });
-        _value = new System.Windows.Forms.NumericUpDown { Width = 90, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M };
+        _value = new System.Windows.Forms.NumericUpDown { Width = 90, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
         flow.Controls.Add(_value);
         _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 4, 6, 0) };
         flow.Controls.Add(_lblUnit);                     // 单位在数值后面（用户要求）
