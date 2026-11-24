@@ -1538,45 +1538,32 @@ namespace CustomToolbar2
             catch (Exception ex) { Log("OnPhoneInput failed: " + ex.Message); }
         }
 
-        // 行距下拉菜单（Word，单元格对齐方式同款样式）：选哪项立即应用，改规则时保留当前值
-        // 行距菜单项的动态标签：带当前数值（用户要求菜单里显示数值）
-        public string GetLineSpacingLabel(Office.IRibbonControl control)
+        // 行距浮窗（Word）：按钮下方出现，下拉/设置值立即生效；再点按钮或失焦关闭。
+        // ⚠️ XML 里是 toggleButton——回调签名必须带 pressed 参数（v2.2 记忆：签名
+        //    不匹配时宿主静默不调用，浮窗就不会出现）
+        public void OnLineSpacing(Office.IRibbonControl control, bool pressed)
         {
             try
             {
-                int rule;
-                double v;
-                if (!mHost.GetLineSpacing(out rule, out v)) { v = 12.0; }
-                if (rule == 3) { return "最小值 (" + Math.Round(v, 0) + " 磅)"; }
-                if (rule == 4) { return "固定值 (" + Math.Round(v, 0) + " 磅)"; }
-                if (rule == 5) { return "多倍行距 (" + Math.Round(v / 12.0, 2) + " 倍)"; }
-                return "固定值 (28 磅)";
-            }
-            catch { return "固定值 (28 磅)"; }
-        }
-
-        public void OnLineSpacingMenu(Office.IRibbonControl control)
-        {
-            try
-            {
-                if (mHost == null) { Log("OnLineSpacingMenu: 无宿主"); return; }
-                int rule;
-                if (!int.TryParse((string)control.Tag, out rule)) { return; }
-                int oldRule;
-                double v;
-                if (!mHost.GetLineSpacing(out oldRule, out v)) { v = 12.0; }   // 切换规则时保留当前行距值
-                if (rule == 99)
+                if (mHost == null) { Log("OnLineSpacing: 无宿主"); return; }
+                Func<Tuple<int, double>> getCur = () =>
                 {
-                    // 「调整数值…」：弹数值输入浮窗（按当前规则的单位/精度），确定后应用
-                    NumInputForm.Show(oldRule, v, (nv) => mHost.ApplyLineSpacing(oldRule, nv));
-                    return;
-                }
-                mHost.ApplyLineSpacing(rule, v);
-                try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdLineSpacing"); } } catch { }   // 菜单项数值刷新
+                    int r; double v;
+                    if (mHost.GetLineSpacing(out r, out v)) { return Tuple.Create(r, v); }
+                    return Tuple.Create(0, 12.0);
+                };
+                Action<int, double> apply = (rule, value) => mHost.ApplyLineSpacing(rule, value);
+                Action refresh = () => { try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdLineSpacing"); } } catch { } };
+                LineSpacingForm.Toggle(getCur, apply, refresh);   // 显示/关闭（含失焦）都刷新按钮按下态
             }
-            catch (Exception ex) { Log("OnLineSpacingMenu failed: " + ex.Message); }
+            catch (Exception ex) { Log("OnLineSpacing failed: " + ex.Message); }
         }
 
+        // 行距按钮的按下效果：浮窗显示中 = 按下（toggleButton getPressed）
+        public bool GetLineSpacingPressed(Office.IRibbonControl control)
+        {
+            return LineSpacingForm.IsVisible;
+        }
 
         private bool _phoneSeen;
         private string _phoneLastAddr;         // Excel：上次检测到的选区地址（换格检测）
