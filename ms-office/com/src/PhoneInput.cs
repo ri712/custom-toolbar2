@@ -694,6 +694,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     private Action<int, double> _apply;
     private int _rule;
     private bool _loading;
+    private bool _suppressDeactivate;                // 列表浮出期间不触发浮窗失焦关闭
 
     private static readonly string[] RuleNames = { "单倍行距", "1.5 倍行距", "2 倍行距", "最小值", "固定值", "多倍行距" };
 
@@ -720,7 +721,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         Padding = new System.Windows.Forms.Padding(6, 3, 6, 3);
         Font = new System.Drawing.Font("Microsoft YaHei UI", 11f);
-        Deactivate += (s, e) => Close();
+        Deactivate += (s, e) => { if (!_suppressDeactivate) { Close(); } };   // 列表浮出期间抑制（焦点移到列表不算失焦）
         FormClosed += (s, e) => _inst = null;
 
         var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
@@ -797,6 +798,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     // 选项列表浮窗（贴在下拉面板下方，点选后关闭）
     private void ShowList()
     {
+        _suppressDeactivate = true;                      // 列表获得焦点时浮窗"失焦"是被动的，不关闭
         var list = new System.Windows.Forms.Form
         {
             FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
@@ -829,6 +831,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         System.Drawing.Point pt = _ruleText.PointToScreen(new System.Drawing.Point(0, _ruleText.Height));
         list.Location = pt;
         list.Deactivate += (s, e) => list.Close();
+        list.FormClosed += (s, e) => { _suppressDeactivate = false; };   // 列表关了再恢复浮窗的失焦关闭
         list.Show(this);
     }
 }
