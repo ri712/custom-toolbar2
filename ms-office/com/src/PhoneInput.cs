@@ -892,5 +892,4 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         list.Deactivate += (s, e) => list.Close();
         list.Show();
     }
-    }
 }
