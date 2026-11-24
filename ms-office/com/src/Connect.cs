@@ -1538,32 +1538,21 @@ namespace CustomToolbar2
             catch (Exception ex) { Log("OnPhoneInput failed: " + ex.Message); }
         }
 
-        // 行距浮窗（Word）：按钮下方出现，下拉/设置值立即生效；再点按钮或失焦关闭。
-        // ⚠️ XML 里是 toggleButton——回调签名必须带 pressed 参数（v2.2 记忆：签名
-        //    不匹配时宿主静默不调用，浮窗就不会出现）
-        public void OnLineSpacing(Office.IRibbonControl control, bool pressed)
+        // 行距下拉菜单（Word，单元格对齐方式同款样式）：选哪项立即应用，改规则时保留当前值
+        public void OnLineSpacingMenu(Office.IRibbonControl control)
         {
             try
             {
-                if (mHost == null) { Log("OnLineSpacing: 无宿主"); return; }
-                Func<Tuple<int, double>> getCur = () =>
-                {
-                    int r; double v;
-                    if (mHost.GetLineSpacing(out r, out v)) { return Tuple.Create(r, v); }
-                    return Tuple.Create(0, 12.0);
-                };
-                Action<int, double> apply = (rule, value) => mHost.ApplyLineSpacing(rule, value);
-                Action refresh = () => { try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdLineSpacing"); } } catch { } };
-                LineSpacingForm.Toggle(getCur, apply, refresh);   // 显示/关闭（含失焦）都刷新按钮按下态
+                if (mHost == null) { Log("OnLineSpacingMenu: 无宿主"); return; }
+                int rule;
+                if (!int.TryParse((string)control.Tag, out rule)) { return; }
+                double v;
+                if (!mHost.GetLineSpacing(out _, out v)) { v = 12.0; }   // 切换规则时保留当前行距值
+                mHost.ApplyLineSpacing(rule, v);
             }
-            catch (Exception ex) { Log("OnLineSpacing failed: " + ex.Message); }
+            catch (Exception ex) { Log("OnLineSpacingMenu failed: " + ex.Message); }
         }
 
-        // 行距按钮的按下效果：浮窗显示中 = 按下（toggleButton getPressed）
-        public bool GetLineSpacingPressed(Office.IRibbonControl control)
-        {
-            return LineSpacingForm.IsVisible;
-        }
 
         private bool _phoneSeen;
         private string _phoneLastAddr;         // Excel：上次检测到的选区地址（换格检测）
