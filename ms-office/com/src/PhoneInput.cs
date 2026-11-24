@@ -848,7 +848,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     {
         _suppressDeactivate = true;                      // 列表获得焦点时浮窗"失焦"是被动的，不关闭
         System.Drawing.Point pt = _ruleText.PointToScreen(new System.Drawing.Point(0, _ruleText.Height));
-        ShowList(pt, (rule, val) =>
+        ShowList(pt, (rule) => (rule == 5) ? 1.5 : 12.0, (rule, val) =>
         {
             SetRule(rule);
             if (rule >= 3) { _value.Text = ((rule == 5) ? Math.Round(val / 12.0, 2) : Math.Round(val, 1)).ToString(System.Globalization.CultureInfo.InvariantCulture); }
