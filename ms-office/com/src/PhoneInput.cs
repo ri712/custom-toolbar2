@@ -687,7 +687,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     private static LineSpacingForm _inst;
     private System.Windows.Forms.ComboBox _rule;
     private System.Windows.Forms.NumericUpDown _value;
-    private System.Windows.Forms.Label _lblVal;
+    private System.Windows.Forms.Label _lblUnit;
     private Func<Tuple<int, double>> _getCur;
     private Action<int, double> _apply;
     private bool _loading;
@@ -725,10 +725,11 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _rule = new System.Windows.Forms.ComboBox { DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList, Width = 130 };
         foreach (var n in RuleNames) { _rule.Items.Add(n); }
         flow.Controls.Add(_rule);
-        _lblVal = new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(10, 10, 3, 0) };
-        flow.Controls.Add(_lblVal);
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(10, 10, 3, 0) });
         _value = new System.Windows.Forms.NumericUpDown { Width = 90, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M };
         flow.Controls.Add(_value);
+        _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 10, 6, 0) };
+        flow.Controls.Add(_lblUnit);                     // 单位在数值后面（用户要求）
         var close = new System.Windows.Forms.Button { Text = "✕", Width = 32, Height = 30 };
         close.Click += (s, e) => Close();
         flow.Controls.Add(close);
@@ -759,9 +760,9 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         bool needVal = (rule >= 3);                      // 最小值/固定值/多倍需要数值
         _value.Enabled = needVal;
         // 单位标注与精度：最小值/固定值 = 磅（整数）；多倍 = 倍（两位小数）——用户要求固定值为整数磅
-        if (rule == 5) { _lblVal.Text = "设置值(倍)"; _value.DecimalPlaces = 2; }
-        else if (rule >= 3) { _lblVal.Text = "设置值(磅)"; _value.DecimalPlaces = 0; }
-        else { _lblVal.Text = "设置值"; _value.DecimalPlaces = 2; }
+        if (rule == 5) { _lblUnit.Text = "倍"; _value.DecimalPlaces = 2; }
+        else if (rule >= 3) { _lblUnit.Text = "磅"; _value.DecimalPlaces = 0; }
+        else { _lblUnit.Text = ""; _value.DecimalPlaces = 2; }
         if (needVal && _value.Value == 0.1M && rule == 5) { try { _value.Value = 1.5M; } catch { } }
         if (needVal && _value.Value == 0.1M && rule == 4) { try { _value.Value = 28M; } catch { } }
     }
