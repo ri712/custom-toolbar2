@@ -95,8 +95,8 @@
           <toggleButton id="fmtAlignJustify" label="两端对齐" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignJustify"/>
           <toggleButton id="fmtSuper"     label="上标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
           <toggleButton id="fmtSub"       label="下标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
+          <button id="cmdLineSpacing" label="调整行距" onAction="OnLineSpacing"/>
           <button id="cmdParagraphDialog" label="段落设置" onAction="OnMso" tag="ParagraphDialog"/>
-          <button id="cmdLineSpacing" label="行距" onAction="OnLineSpacing"/>
         </group>
 
         <group id="grpColor" label="颜色">
