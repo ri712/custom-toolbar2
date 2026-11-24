@@ -759,12 +759,15 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         flow.Controls.Add(_value);
         // 数值框右侧的上下小按钮（spinner 样式，用户要求）
         // spinner 横排（用户要求：^ 的反方向符号加到按钮的后面）——▲ 在前，▼ 紧随其后
-        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(30, 22), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
-        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(30, 22), Location = new System.Drawing.Point(30, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        // spinner 纵向排列（用户要求）：▲ 上、▼ 下，叠放贴在数值框右侧
+        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(30, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
+        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(30, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(30, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
         upBtn.Click += (s, e) => Adjust(1);
         downBtn.Click += (s, e) => Adjust(-1);
-        flow.Controls.Add(upBtn);
-        flow.Controls.Add(downBtn);
+        spin.Controls.Add(upBtn);
+        spin.Controls.Add(downBtn);
+        flow.Controls.Add(spin);
         _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 5, 6, 0) };
         flow.Controls.Add(_lblUnit);
         Controls.Add(flow);
