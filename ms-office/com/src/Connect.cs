@@ -1546,8 +1546,9 @@ namespace CustomToolbar2
                 if (mHost == null) { Log("OnLineSpacingMenu: 无宿主"); return; }
                 int rule;
                 if (!int.TryParse((string)control.Tag, out rule)) { return; }
+                int oldRule;
                 double v;
-                if (!mHost.GetLineSpacing(out _, out v)) { v = 12.0; }   // 切换规则时保留当前行距值
+                if (!mHost.GetLineSpacing(out oldRule, out v)) { v = 12.0; }   // 切换规则时保留当前行距值
                 mHost.ApplyLineSpacing(rule, v);
             }
             catch (Exception ex) { Log("OnLineSpacingMenu failed: " + ex.Message); }
