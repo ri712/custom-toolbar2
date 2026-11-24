@@ -34,6 +34,10 @@ namespace CustomToolbar2
         public virtual bool TryGetSelectedAmount(out decimal value) { value = 0m; return false; }
         public virtual void AppendCapitalAmount(string text) { }
 
+        // 行距：读/设选区段落的行距（Word 实现；rule 0=单倍 1=1.5 2=双倍 3=最小值 4=固定值 5=多倍；value 为 pt，多倍时=倍数×12）
+        public virtual bool GetLineSpacing(out int rule, out double value) { rule = 0; value = 0; return false; }
+        public virtual void ApplyLineSpacing(int rule, double value) { }
+
         // 宿主程序路径 —— 用来区分 WPS 与 MS Office（两者 Application.Name 都叫 "Microsoft Excel"）
         public virtual string AppPath
         {
@@ -276,6 +280,10 @@ namespace CustomToolbar2
                     for (int b = 0; b < dels; b++) { Typing.PressVirtualKey(0x08); }   // Backspace×del（末尾删）
                     if (!string.IsNullOrEmpty(text)) { Typing.PressCombo(0x11, 0x56); }   // Ctrl+V 粘贴
                     Typing.PressVirtualKey(0x0D);                  // 回车提交 = 用户编辑 → 可撤销
+                    Typing.PressVirtualKey(0x26);                  // ↑ 回到原格——⚠️ 快速连续输入时，
+                    //    下一个 op 的 F2 会在选区回位（1.2s 延迟）之前到达，若活动格已下移，
+                    //    内容会写到下一格（表现为内容意外「换行」/分行到两个格子）。
+                    //    序列内立即回位（原子），彻底消除这个竞态；AfterInsertCheck 的回位保留作保险。
                 }, 150);
                 // ④ 校验 + 选区回位（Enter 会把活动格下挪）
                 Defer.Run(() =>
@@ -694,6 +702,32 @@ namespace CustomToolbar2
         public override void ResetPhoneSession()
         {
             _phoneAnchorStart = -1;
+        }
+
+        public override bool GetLineSpacing(out int rule, out double value)
+        {
+            rule = 0; value = 0;
+            try
+            {
+                var pf = app.Selection.ParagraphFormat;
+                rule = (int)pf.LineSpacingRule;
+                value = Convert.ToDouble(pf.LineSpacing);
+                return true;
+            }
+            catch { return false; }
+        }
+
+        public override void ApplyLineSpacing(int rule, double value)
+        {
+            try
+            {
+                var pf = app.Selection.ParagraphFormat;
+                pf.LineSpacingRule = (Word.WdLineSpacing)rule;   // 0=单倍 1=1.5 2=双倍 3=最小 4=固定 5=多倍
+                if (rule == 3 || rule == 4) { pf.LineSpacing = (float)value; }        // 最小值/固定值 = pt
+                if (rule == 5) { pf.LineSpacing = (float)(value * 12.0); }              // 多倍 = 倍数×12（Word 内部）
+                Connect.Log("ApplyLineSpacing(word): rule=" + rule + " value=" + value);
+            }
+            catch (Exception ex) { Connect.Log("ApplyLineSpacing(word) failed: " + ex.Message); }
         }
 
         public override bool PhoneTextOp(int pos, int del, string text, out string newValue)

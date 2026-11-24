@@ -679,3 +679,88 @@ internal class HintForm : System.Windows.Forms.Form
         Deactivate += (s, e) => Close();                             // 点其它地方（失焦）→ 关闭
     }
 }
+
+
+// ------------------------------------------------ 行距浮窗（按钮下方，下拉+设置值立即生效）
+internal class LineSpacingForm : System.Windows.Forms.Form
+{
+    private static LineSpacingForm _inst;
+    private System.Windows.Forms.ComboBox _rule;
+    private System.Windows.Forms.NumericUpDown _value;
+    private Func<Tuple<int, double>> _getCur;
+    private Action<int, double> _apply;
+    private bool _loading;
+
+    private static readonly string[] RuleNames = { "单倍行距", "1.5 倍行距", "2 倍行距", "最小值", "固定值", "多倍行距" };
+
+    // mGet: (out rule, out value) 的包装；mApply: (rule, value)
+    public static void Toggle(Func<Tuple<int, double>> getCur, Action<int, double> apply)
+    {
+        if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; return; }
+        _inst = new LineSpacingForm(getCur, apply);
+        System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
+        _inst.Location = new System.Drawing.Point(p.X + 8, p.Y + 22);
+        _inst.Show();
+        _inst.Activate();
+    }
+
+    public LineSpacingForm(Func<Tuple<int, double>> getCur, Action<int, double> apply)
+    {
+        _getCur = getCur; _apply = apply;
+        FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+        StartPosition = System.Windows.Forms.FormStartPosition.Manual;
+        TopMost = true;
+        ShowInTaskbar = false;
+        BackColor = System.Drawing.Color.White;
+        AutoSize = true;
+        AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        Padding = new System.Windows.Forms.Padding(10);
+
+        var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 8, 3, 0) });
+        _rule = new System.Windows.Forms.ComboBox { DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList, Width = 96 };
+        foreach (var n in RuleNames) { _rule.Items.Add(n); }
+        flow.Controls.Add(_rule);
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(10, 8, 3, 0) });
+        _value = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M };
+        flow.Controls.Add(_value);
+        var close = new System.Windows.Forms.Button { Text = "✕", Width = 28, Height = 24 };
+        close.Click += (s, e) => Close();
+        flow.Controls.Add(close);
+        Controls.Add(flow);
+
+        _rule.SelectedIndexChanged += (s, e) => { if (!_loading) { Apply(); UpdateValueEnabled(); } };
+        _value.ValueChanged += (s, e) => { if (!_loading) { Apply(); } };
+
+        // 初始化为当前段落状态
+        _loading = true;
+        try
+        {
+            var cur = getCur();
+            int rule = cur.Item1; double val = cur.Item2;
+            _rule.SelectedIndex = Math.Max(0, Math.Min(5, rule));
+            UpdateValueEnabled();
+            // 多倍：value(pt)=倍数×12 → 显示倍数；最小/固定：直接 pt
+            double shown = (rule == 5) ? Math.Round(val / 12.0, 2) : Math.Round(val, 1);
+            if (rule >= 3) { try { _value.Value = (decimal)Math.Max(0.1, Math.Min(500, shown)); } catch { } }
+        }
+        catch { _rule.SelectedIndex = 0; }
+        _loading = false;
+    }
+
+    private void UpdateValueEnabled()
+    {
+        int rule = _rule.SelectedIndex;
+        bool needVal = (rule >= 3);                      // 最小值/固定值/多倍需要数值
+        _value.Enabled = needVal;
+        if (needVal && _value.Value == 0.1M && rule == 5) { try { _value.Value = 1.5M; } catch { } }
+        if (needVal && _value.Value == 0.1M && rule == 4) { try { _value.Value = 28M; } catch { } }
+    }
+
+    private void Apply()
+    {
+        int rule = _rule.SelectedIndex;
+        double v = (double)_value.Value;
+        _apply(rule, v);                                  // 立即生效（选区段落）
+    }
+}

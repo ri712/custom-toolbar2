@@ -1538,6 +1538,24 @@ namespace CustomToolbar2
             catch (Exception ex) { Log("OnPhoneInput failed: " + ex.Message); }
         }
 
+        // 行距浮窗（Word）：按钮下方出现，下拉/设置值立即生效；再点按钮关闭
+        public void OnLineSpacing(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null) { Log("OnLineSpacing: 无宿主"); return; }
+                Func<Tuple<int, double>> getCur = () =>
+                {
+                    int r; double v;
+                    if (mHost.GetLineSpacing(out r, out v)) { return Tuple.Create(r, v); }
+                    return Tuple.Create(0, 12.0);
+                };
+                Action<int, double> apply = (rule, value) => mHost.ApplyLineSpacing(rule, value);
+                LineSpacingForm.Toggle(getCur, apply);
+            }
+            catch (Exception ex) { Log("OnLineSpacing failed: " + ex.Message); }
+        }
+
         private bool _phoneSeen;
         private string _phoneLastAddr;         // Excel：上次检测到的选区地址（换格检测）
 
