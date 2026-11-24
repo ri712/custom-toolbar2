@@ -843,9 +843,22 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     }
 
     // 选项列表浮窗（贴在下拉面板下方，点选后关闭）
+    // 实例版：贴在下拉面板下方（点选后同步浮窗显示并关闭列表）
     private void ShowList()
     {
         _suppressDeactivate = true;                      // 列表获得焦点时浮窗"失焦"是被动的，不关闭
+        System.Drawing.Point pt = _ruleText.PointToScreen(new System.Drawing.Point(0, _ruleText.Height));
+        ShowList(pt, (rule, val) =>
+        {
+            SetRule(rule);
+            if (rule >= 3) { _value.Text = ((rule == 5) ? Math.Round(val / 12.0, 2) : Math.Round(val, 1)).ToString(System.Globalization.CultureInfo.InvariantCulture); }
+            ApplyNow();
+        }, () => _suppressDeactivate = false);
+    }
+
+    // 静态版：▼ 独立按钮回调用——列表出现在鼠标处，选哪项立即应用（保留当前行距值）
+    internal static void ShowList(System.Drawing.Point at, Func<int, double> getVal, Action<int, double> apply, Action onClosed = null)
+    {
         var list = new System.Windows.Forms.Form
         {
             FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
@@ -868,17 +881,16 @@ internal class LineSpacingForm : System.Windows.Forms.Form
                 Margin = new System.Windows.Forms.Padding(0),
             };
             int idx = i;
-            item.Click += (s, e) => { SetRule(idx); ApplyNow(); list.Close(); };
+            item.Click += (s, e) => { apply(idx, getVal(idx)); list.Close(); };
             item.MouseEnter += (s, e) => item.BackColor = System.Drawing.Color.FromArgb(225, 238, 252);
             item.MouseLeave += (s, e) => item.BackColor = System.Drawing.Color.White;
             list.Controls.Add(item);
             y += 24;
         }
         list.ClientSize = new System.Drawing.Size(130, y);
-        System.Drawing.Point pt = _ruleText.PointToScreen(new System.Drawing.Point(0, _ruleText.Height));
-        list.Location = pt;
+        list.Location = new System.Drawing.Point(at.X + 8, at.Y + 22);
         list.Deactivate += (s, e) => list.Close();
-        list.FormClosed += (s, e) => { _suppressDeactivate = false; };   // 列表关了再恢复浮窗的失焦关闭
-        list.Show(this);
+        list.Show();
+    }
     }
 }

@@ -1569,6 +1569,27 @@ namespace CustomToolbar2
             return LineSpacingForm.IsVisible;
         }
 
+        // ▼ 独立按钮（调整行距后面）：弹出行距选项列表，选哪项立即应用（保留当前行距值）
+        public void OnLineSpacingMenu(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null) { Log("OnLineSpacingMenu: 无宿主"); return; }
+                Func<int, double> getVal = (rule) =>
+                {
+                    int r; double v;
+                    if (mHost.GetLineSpacing(out r, out v))
+                    {
+                        if (rule == 5) { return Math.Round(v / 12.0, 2); }   // 多倍：倍数
+                        return Math.Round(v, 1);                              // 最小/固定：磅
+                    }
+                    return (rule == 5) ? 1.5 : 28.0;
+                };
+                LineSpacingForm.ShowList(System.Windows.Forms.Cursor.Position, getVal, (rule, val) => mHost.ApplyLineSpacing(rule, val));
+            }
+            catch (Exception ex) { Log("OnLineSpacingMenu failed: " + ex.Message); }
+        }
+
         private bool _phoneSeen;
         private string _phoneLastAddr;         // Excel：上次检测到的选区地址（换格检测）
 
