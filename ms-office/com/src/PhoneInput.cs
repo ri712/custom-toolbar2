@@ -731,9 +731,9 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         TopMost = true;
         ShowInTaskbar = false;
         BackColor = System.Drawing.Color.White;
-        ClientSize = new System.Drawing.Size(280, 176);             // 固定尺寸（用户要求固定宽度）
+        ClientSize = new System.Drawing.Size(280, 220);             // 固定尺寸，加高到完整显示全部选项（用户反馈）
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
-        Padding = new System.Windows.Forms.Padding(56, 6, 16, 6);   // 内容右移：左 56（Dock 子控件 Padding 才生效）
+        Padding = new System.Windows.Forms.Padding(16, 6, 16, 6);   // 右移回调：56 太狠，回 16
         Font = new System.Drawing.Font("Microsoft YaHei UI", 10f);
         Deactivate += (s, e) => Close();
         FormClosed += (s, e) => _inst = null;
