@@ -1539,7 +1539,8 @@ namespace CustomToolbar2
         }
 
         // 行距浮窗（Word）：按钮下方出现，下拉/设置值立即生效；再点按钮或失焦关闭。
-        // ⚠️ XML 里是 toggleButton——回调签名必须带 pressed 参数（签名不匹配宿主静默不调用）
+        // ⚠️ XML 里是 toggleButton——回调签名必须带 pressed 参数（v2.2 记忆：签名
+        //    不匹配时宿主静默不调用，浮窗就不会出现）
         public void OnLineSpacing(Office.IRibbonControl control, bool pressed)
         {
             try

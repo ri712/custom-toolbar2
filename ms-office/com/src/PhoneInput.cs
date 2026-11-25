@@ -681,22 +681,21 @@ internal class HintForm : System.Windows.Forms.Form
 }
 
 
-
-// ------------------------------------------------ 行距浮窗（自定义控件版：面板式下拉 + 数值框，高度 22 紧凑）
+// ------------------------------------------------ 行距浮窗（按钮下方，下拉+设置值立即生效）
 internal class LineSpacingForm : System.Windows.Forms.Form
 {
     private static LineSpacingForm _inst;
-    internal static bool IsVisible { get { return _inst != null && !_inst.IsDisposed; } }
-    private System.Windows.Forms.Label _ruleText;       // 当前项显示（面板式下拉）
-    private System.Windows.Forms.TextBox _value;        // 数值（TextBox 高度可自由控制）
+    private System.Windows.Forms.ComboBox _rule;
+    private System.Windows.Forms.NumericUpDown _value;
     private System.Windows.Forms.Label _lblUnit;
     private Func<Tuple<int, double>> _getCur;
     private Action<int, double> _apply;
-    private int _rule;
     private bool _loading;
-    private bool _suppressDeactivate;                // 列表浮出期间不触发浮窗失焦关闭
 
     private static readonly string[] RuleNames = { "单倍行距", "1.5 倍行距", "2 倍行距", "最小值", "固定值", "多倍行距" };
+
+    // mGet: (out rule, out value) 的包装；mApply: (rule, value)
+    internal static bool IsVisible { get { return _inst != null && !_inst.IsDisposed; } }
 
     public static void Toggle(Func<Tuple<int, double>> getCur, Action<int, double> apply, Action onClosed = null)
     {
@@ -704,7 +703,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _inst = new LineSpacingForm(getCur, apply);
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
         _inst.Location = new System.Drawing.Point(p.X + 8, p.Y + 22);
-        if (onClosed != null) { _inst.FormClosed += (s, e) => onClosed(); }
+        if (onClosed != null) { _inst.FormClosed += (s, e) => onClosed(); }   // 失焦/任意方式关闭都要刷新按钮按下态
         _inst.Show();
         _inst.Activate();
     }
@@ -719,59 +718,25 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         BackColor = System.Drawing.Color.White;
         AutoSize = true;
         AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-        Padding = new System.Windows.Forms.Padding(6, 3, 6, 3);
-        Font = new System.Drawing.Font("Microsoft YaHei UI", 11f);
-        Deactivate += (s, e) => { if (!_suppressDeactivate) { Close(); } };   // 列表浮出期间抑制（焦点移到列表不算失焦）
+        Padding = new System.Windows.Forms.Padding(6, 0, 6, 0);     // 高度已压到极限（上下 0）
+        Font = new System.Drawing.Font("Microsoft YaHei UI", 11f);   // 高度再调小：降 1pt 字号（控件高度由字体决定；11 仍大于初始 9）
+        Deactivate += (s, e) => Close();                             // 用户要求：点其它地方（失焦）即消失
         FormClosed += (s, e) => _inst = null;
 
         var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0), Padding = new System.Windows.Forms.Padding(0, 4, 0, 0) });
-        // 自定义下拉面板（高 22，点击浮出选项列表）
-        _ruleText = new System.Windows.Forms.Label
-        {
-            Text = "", AutoSize = false, Size = new System.Drawing.Size(100, 26),
-            BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle,
-            BackColor = System.Drawing.Color.White,
-            TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
-            Margin = new System.Windows.Forms.Padding(3, 2, 0, 0),
-            Padding = new System.Windows.Forms.Padding(0, 2, 0, 0),   // 面板内文字微调
-            Cursor = System.Windows.Forms.Cursors.Hand,
-        };
-        _ruleText.Click += (s, e) => ShowList();
-        flow.Controls.Add(_ruleText);
-        var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 26), Margin = new System.Windows.Forms.Padding(0, 2, 0, 0) };
-        btn.Click += (s, e) => ShowList();
-        flow.Controls.Add(btn);
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 0, 3, 0), Padding = new System.Windows.Forms.Padding(0, 4, 0, 0) });
-        // 数值框（单行 TextBox 高 22，KeyPress 过滤数字）
-        _value = new System.Windows.Forms.TextBox { Width = 80, Height = 22, BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
-        _value.KeyPress += (s, e) =>
-        {
-            bool ok = (e.KeyChar >= '0' && e.KeyChar <= '9') || e.KeyChar == '.' || e.KeyChar == 8;
-            if (!ok) { e.Handled = true; }
-        };
-        // 键盘上下键：数值增减（用户要求）
-        _value.KeyDown += (s, e) =>
-        {
-            if (e.KeyCode == System.Windows.Forms.Keys.Up) { Adjust(1); e.Handled = true; e.SuppressKeyPress = true; }
-            else if (e.KeyCode == System.Windows.Forms.Keys.Down) { Adjust(-1); e.Handled = true; e.SuppressKeyPress = true; }
-        };
-        _value.TextChanged += (s, e) => { if (!_loading) { ApplyNow(); } };
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 3, 3, 0) });
+        _rule = new System.Windows.Forms.ComboBox { DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList, Width = 130, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
+        foreach (var n in RuleNames) { _rule.Items.Add(n); }
+        flow.Controls.Add(_rule);
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 3, 3, 0) });
+        _value = new System.Windows.Forms.NumericUpDown { Width = 90, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
         flow.Controls.Add(_value);
-        // 数值框右侧的上下小按钮（spinner 样式，用户要求）
-        // spinner 横排（用户要求：^ 的反方向符号加到按钮的后面）——▲ 在前，▼ 紧随其后
-        // spinner 纵向排列（用户要求）：▲ 上、▼ 下，叠放贴在数值框右侧
-        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(44, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
-        var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
-        var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
-        upBtn.Click += (s, e) => Adjust(1);
-        downBtn.Click += (s, e) => Adjust(-1);
-        spin.Controls.Add(upBtn);
-        spin.Controls.Add(downBtn);
-        flow.Controls.Add(spin);
-        _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 5, 6, 0) };
-        flow.Controls.Add(_lblUnit);
+        _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 3, 6, 0) };
+        flow.Controls.Add(_lblUnit);                     // 单位在数值后面（用户要求）
         Controls.Add(flow);
+
+        _rule.SelectedIndexChanged += (s, e) => { if (!_loading) { Apply(); UpdateValueEnabled(); } };
+        _value.ValueChanged += (s, e) => { if (!_loading) { Apply(); } };
 
         // 初始化为当前段落状态
         _loading = true;
@@ -779,108 +744,33 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         {
             var cur = getCur();
             int rule = cur.Item1; double val = cur.Item2;
-            SetRule(rule);
+            _rule.SelectedIndex = Math.Max(0, Math.Min(5, rule));
             UpdateValueEnabled();
+            // 多倍：value(pt)=倍数×12 → 显示倍数；最小/固定：直接 pt
             double shown = (rule == 5) ? Math.Round(val / 12.0, 2) : Math.Round(val, 1);
-            if (rule >= 3) { _value.Text = shown.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+            if (rule >= 3) { try { _value.Value = (decimal)Math.Max(0.1, Math.Min(500, shown)); } catch { } }
         }
-        catch { SetRule(0); }
+        catch { _rule.SelectedIndex = 0; }
         _loading = false;
-    }
-
-    private void SetRule(int rule)
-    {
-        _rule = Math.Max(0, Math.Min(5, rule));
-        _ruleText.Text = RuleNames[_rule];
-        UpdateValueEnabled();
     }
 
     private void UpdateValueEnabled()
     {
-        bool needVal = (_rule >= 3);
+        int rule = _rule.SelectedIndex;
+        bool needVal = (rule >= 3);                      // 最小值/固定值/多倍需要数值
         _value.Enabled = needVal;
-        _lblUnit.Text = (_rule == 5) ? "倍" : (_rule >= 3 ? "磅" : "");
-        if (_rule >= 3 && _value.Text.Length == 0)
-        {
-            _value.Text = (_rule == 5) ? "1.5" : (_rule == 4 ? "28" : "12");
-        }
+        // 单位标注与精度：最小值/固定值 = 磅（整数）；多倍 = 倍（两位小数）——用户要求固定值为整数磅
+        if (rule == 5) { _lblUnit.Text = "倍"; _value.DecimalPlaces = 2; }
+        else if (rule >= 3) { _lblUnit.Text = "磅"; _value.DecimalPlaces = 0; }
+        else { _lblUnit.Text = ""; _value.DecimalPlaces = 2; }
+        if (needVal && _value.Value == 0.1M && rule == 5) { try { _value.Value = 1.5M; } catch { } }
+        if (needVal && _value.Value == 0.1M && rule == 4) { try { _value.Value = 28M; } catch { } }
     }
 
-    // 数值增减（▲▼按钮与键盘上下键共用）：增量 = 磅 1 / 倍 0.5，钳制 0.1~500，写回文本触发应用
-    private void Adjust(int sign)
+    private void Apply()
     {
-        double inc = (_rule == 5) ? 0.5 : 1.0;
-        double cur;
-        if (!double.TryParse(_value.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out cur)) { cur = (_rule == 5) ? 1.5 : 28; }
-        double v = Math.Max(0.1, Math.Min(500, cur + sign * inc));
-        string fmt = (_rule == 5) ? "0.##" : "0";
-        string txt = v.ToString(fmt, System.Globalization.CultureInfo.InvariantCulture);
-        if (txt != _value.Text) { _value.Text = txt; }     // 相同时不写，避免触发一次多余的应用
+        int rule = _rule.SelectedIndex;
+        double v = (double)_value.Value;
+        _apply(rule, v);                                  // 立即生效（选区段落）
     }
-
-    // 手绘三角箭头位图（字体方案在 11px 高按钮里会被裁成横条，改用像素级绘制）
-    private static System.Drawing.Bitmap MakeArrow(bool up)
-    {
-        var bmp = new System.Drawing.Bitmap(16, 8);        // 适配 11px 高按钮
-        using (var g = System.Drawing.Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (var br = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(50, 50, 50)))
-            {
-                System.Drawing.PointF[] pts = up
-                    ? new[] { new System.Drawing.PointF(1f, 7f), new System.Drawing.PointF(15f, 7f), new System.Drawing.PointF(8f, 1f) }
-                    : new[] { new System.Drawing.PointF(1f, 1f), new System.Drawing.PointF(15f, 1f), new System.Drawing.PointF(8f, 7f) };
-                g.FillPolygon(br, pts);
-            }
-        }
-        return bmp;
-    }
-
-    private void ApplyNow()
-    {
-        double v;
-        if (!double.TryParse(_value.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) { return; }
-        _apply(_rule, v);
-    }
-
-    // 选项列表浮窗（贴在下拉面板下方，点选后关闭）
-    // 实例版：贴在下拉面板下方（点选后同步浮窗显示并关闭列表）
-    private void ShowList()
-    {
-        _suppressDeactivate = true;                      // 列表获得焦点时浮窗"失焦"是被动的，不关闭
-        var list = new System.Windows.Forms.Form
-        {
-            FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
-            StartPosition = System.Windows.Forms.FormStartPosition.Manual,
-            TopMost = true,
-            ShowInTaskbar = false,
-            BackColor = System.Drawing.Color.White,
-        };
-        int y = 0;
-        for (int i = 0; i < RuleNames.Length; i++)
-        {
-            var item = new System.Windows.Forms.Label
-            {
-                Text = RuleNames[i], AutoSize = false, Size = new System.Drawing.Size(130, 24),
-                BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle,
-                BackColor = System.Drawing.Color.White,
-                TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
-                Location = new System.Drawing.Point(0, y),
-                Cursor = System.Windows.Forms.Cursors.Hand,
-                Margin = new System.Windows.Forms.Padding(0),
-            };
-            int idx = i;
-            item.Click += (s, e) => { SetRule(idx); ApplyNow(); list.Close(); };
-            item.MouseEnter += (s, e) => item.BackColor = System.Drawing.Color.FromArgb(225, 238, 252);
-            item.MouseLeave += (s, e) => item.BackColor = System.Drawing.Color.White;
-            list.Controls.Add(item);
-            y += 24;
-        }
-        list.ClientSize = new System.Drawing.Size(130, y);
-        System.Drawing.Point pt = _ruleText.PointToScreen(new System.Drawing.Point(0, _ruleText.Height));
-        list.Location = pt;
-        list.Deactivate += (s, e) => list.Close();
-        list.Show(this);
-    }
-
 }
