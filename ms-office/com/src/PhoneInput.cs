@@ -693,12 +693,8 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     private Action<int, double> _apply;
     private bool _loading;
 
-    // 显示顺序：多倍行距在固定值前（用户要求交换），API rule 不变（4=固定 5=多倍）
-    private static readonly string[] RuleNames = { "单倍行距", "1.5 倍行距", "2 倍行距", "最小值", "多倍行距", "固定值" };
-
-    // 显示序 → API rule（显示序 4=多倍(rule5)、5=固定值(rule4)）
-    private static int IdxToRule(int idx) { return idx == 4 ? 5 : idx == 5 ? 4 : idx; }
-    private static int RuleToIdx(int rule) { return rule == 5 ? 4 : rule == 4 ? 5 : rule; }
+    // 显示顺序：固定值在多倍行距前（数值跟在固定值行内），API rule 不变（4=固定 5=多倍）
+    private static readonly string[] RuleNames = { "单倍行距", "1.5 倍行距", "2 倍行距", "最小值", "固定值", "多倍行距" };
 
     public static void Toggle(Func<Tuple<int, double>> getCur, Action<int, double> apply, Action onClosed = null)
     {
@@ -755,8 +751,8 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             int idx = i;
             rb.CheckedChanged += (s, e) => { if (!_loading && rb.Checked) { SetRule(idx); } };
             _rbs[i] = rb;
-            if (i != 5) { flow.Controls.Add(rb); }           // 5=固定值，另置于数值行内
-            if (i == 4)                                       // 分割线：固定值上面（用户要求）
+            if (i != 4) { flow.Controls.Add(rb); }           // 4=固定值，另置于数值行内
+            if (i == 5)                                       // 分割线：多倍行距上面（固定值组与多倍之间）
             {
                 var sep = new System.Windows.Forms.Label
                 {
@@ -775,8 +771,8 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             AutoSize = true, WrapContents = false,
             Margin = new System.Windows.Forms.Padding(0, 1, 0, 1),
         };
-        valRow.Controls.Add(_rbs[5]);                       // 固定值 radio（显示序 5）
-        _value = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(2, 3, 2, 0) };
+        valRow.Controls.Add(_rbs[4]);                       // 固定值 radio（显示序 4）
+        _value = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
         _value.ValueChanged += (s, e) => { if (!_loading) { ApplyNow(); } };
         valRow.Controls.Add(_value);
         _lblUnit = new System.Windows.Forms.Label { Text = "磅", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 6, 0, 0) };
@@ -803,7 +799,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _loading = true;
         try
         {
-            for (int i = 0; i < _rbs.Length; i++) { _rbs[i].Checked = (i == RuleToIdx(rule)); }
+            for (int i = 0; i < _rbs.Length; i++) { _rbs[i].Checked = (i == rule); }
             UpdateValueUI(rule);
         }
         finally { _loading = false; }
@@ -820,9 +816,9 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         if (needVal && _value.Value == 0.1M && rule == 4) { try { _value.Value = 28M; } catch { } }
     }
 
-    private void SetRule(int idx)
+    private void SetRule(int rule)
     {
-        SetRuleUI(IdxToRule(idx));
+        SetRuleUI(rule);
         ApplyNow();
     }
 
@@ -831,8 +827,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         int rule = -1;
         for (int i = 0; i < _rbs.Length; i++) { if (_rbs[i].Checked) { rule = i; break; } }
         if (rule < 0) { return; }
-        int apiRule = IdxToRule(rule);
-        if (apiRule < 3) { _apply(apiRule, 12.0); return; }
-        _apply(apiRule, (double)_value.Value);
+        if (rule < 3) { _apply(rule, 12.0); return; }
+        _apply(rule, (double)_value.Value);
     }
 }
