@@ -791,7 +791,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _rbs[4].AutoSize = false;                                        // 固定同宽，让两行数值框对齐（用户要求）
         _rbs[4].Size = new System.Drawing.Size(125, 26);   // 110 连「多倍行距」四字都裁（「距」），125 完整
         valRow.Controls.Add(_rbs[4]);
-        _nudFixed = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
+        _nudFixed = new System.Windows.Forms.NumericUpDown { Width = 70, Height = 24, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(14, 0, 2, 0) };   // 高 24≤radio 26，行高不随选中变化
         _nudFixed.ValueChanged += (s, e) => { if (!_loading && _rbs[4].Checked) { ApplyNow(); } };
         valRow.Controls.Add(_nudFixed);
         _lblFixed = new System.Windows.Forms.Label { Text = "磅", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 6, 0, 0) };
@@ -809,7 +809,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _rbs[5].AutoSize = false;
         _rbs[5].Size = new System.Drawing.Size(125, 26);
         multiRow.Controls.Add(_rbs[5]);
-        _nudMulti = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
+        _nudMulti = new System.Windows.Forms.NumericUpDown { Width = 70, Height = 24, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M, Margin = new System.Windows.Forms.Padding(14, 0, 2, 0) };
         _nudMulti.ValueChanged += (s, e) => { if (!_loading && _rbs[5].Checked) { ApplyNow(); } };
         multiRow.Controls.Add(_nudMulti);
         _lblMulti = new System.Windows.Forms.Label { Text = "倍", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 6, 0, 0) };
