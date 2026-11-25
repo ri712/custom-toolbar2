@@ -685,7 +685,8 @@ internal class HintForm : System.Windows.Forms.Form
 internal class LineSpacingForm : System.Windows.Forms.Form
 {
     private static LineSpacingForm _inst;
-    private System.Windows.Forms.ComboBox _rule;
+    internal static bool IsVisible { get { return _inst != null && !_inst.IsDisposed; } }
+    private System.Windows.Forms.RadioButton[] _rbs;
     private System.Windows.Forms.NumericUpDown _value;
     private System.Windows.Forms.Label _lblUnit;
     private Func<Tuple<int, double>> _getCur;
@@ -694,16 +695,13 @@ internal class LineSpacingForm : System.Windows.Forms.Form
 
     private static readonly string[] RuleNames = { "单倍行距", "1.5 倍行距", "2 倍行距", "最小值", "固定值", "多倍行距" };
 
-    // mGet: (out rule, out value) 的包装；mApply: (rule, value)
-    internal static bool IsVisible { get { return _inst != null && !_inst.IsDisposed; } }
-
     public static void Toggle(Func<Tuple<int, double>> getCur, Action<int, double> apply, Action onClosed = null)
     {
         if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; if (onClosed != null) { onClosed(); } return; }
         _inst = new LineSpacingForm(getCur, apply);
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
         _inst.Location = new System.Drawing.Point(p.X + 8, p.Y + 22);
-        if (onClosed != null) { _inst.FormClosed += (s, e) => onClosed(); }   // 失焦/任意方式关闭都要刷新按钮按下态
+        if (onClosed != null) { _inst.FormClosed += (s, e) => onClosed(); }
         _inst.Show();
         _inst.Activate();
     }
@@ -718,25 +716,47 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         BackColor = System.Drawing.Color.White;
         AutoSize = true;
         AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-        Padding = new System.Windows.Forms.Padding(6, 0, 6, 0);     // 高度已压到极限（上下 0）
-        Font = new System.Drawing.Font("Microsoft YaHei UI", 11f);   // 高度再调小：降 1pt 字号（控件高度由字体决定；11 仍大于初始 9）
-        Deactivate += (s, e) => Close();                             // 用户要求：点其它地方（失焦）即消失
+        Padding = new System.Windows.Forms.Padding(8, 6, 8, 6);
+        Font = new System.Drawing.Font("Microsoft YaHei UI", 10f);
+        Deactivate += (s, e) => Close();
         FormClosed += (s, e) => _inst = null;
 
-        var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 3, 3, 0) });
-        _rule = new System.Windows.Forms.ComboBox { DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList, Width = 130, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
-        foreach (var n in RuleNames) { _rule.Items.Add(n); }
-        flow.Controls.Add(_rule);
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 3, 3, 0) });
-        _value = new System.Windows.Forms.NumericUpDown { Width = 90, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
-        flow.Controls.Add(_value);
-        _lblUnit = new System.Windows.Forms.Label { Text = "", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 3, 6, 0) };
-        flow.Controls.Add(_lblUnit);                     // 单位在数值后面（用户要求）
+        // 所有选项垂直平铺，前面加单选框（用户要求）
+        var flow = new System.Windows.Forms.FlowLayoutPanel
+        {
+            FlowDirection = System.Windows.Forms.FlowDirection.TopDown,
+            AutoSize = true,
+            WrapContents = false,
+            Margin = new System.Windows.Forms.Padding(0),
+        };
+        _rbs = new System.Windows.Forms.RadioButton[RuleNames.Length];
+        for (int i = 0; i < RuleNames.Length; i++)
+        {
+            var rb = new System.Windows.Forms.RadioButton
+            {
+                Text = RuleNames[i], AutoSize = true,
+                Margin = new System.Windows.Forms.Padding(0, 1, 0, 1),
+            };
+            int idx = i;
+            rb.CheckedChanged += (s, e) => { if (!_loading && rb.Checked) { SetRule(idx); } };
+            _rbs[i] = rb;
+            flow.Controls.Add(rb);
+        }
+        // 数值行（最小值/固定值/多倍行距需要数值）
+        var valRow = new System.Windows.Forms.FlowLayoutPanel
+        {
+            FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
+            AutoSize = true, WrapContents = false,
+            Margin = new System.Windows.Forms.Padding(18, 2, 0, 0),
+        };
+        valRow.Controls.Add(new System.Windows.Forms.Label { Text = "数值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 5, 4, 0) });
+        _value = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(0, 1, 4, 0) };
+        _value.ValueChanged += (s, e) => { if (!_loading) { ApplyNow(); } };
+        valRow.Controls.Add(_value);
+        _lblUnit = new System.Windows.Forms.Label { Text = "磅", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 5, 0, 0) };
+        valRow.Controls.Add(_lblUnit);
+        flow.Controls.Add(valRow);
         Controls.Add(flow);
-
-        _rule.SelectedIndexChanged += (s, e) => { if (!_loading) { Apply(); UpdateValueEnabled(); } };
-        _value.ValueChanged += (s, e) => { if (!_loading) { Apply(); } };
 
         // 初始化为当前段落状态
         _loading = true;
@@ -744,33 +764,48 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         {
             var cur = getCur();
             int rule = cur.Item1; double val = cur.Item2;
-            _rule.SelectedIndex = Math.Max(0, Math.Min(5, rule));
-            UpdateValueEnabled();
-            // 多倍：value(pt)=倍数×12 → 显示倍数；最小/固定：直接 pt
+            SetRuleUI(rule);
             double shown = (rule == 5) ? Math.Round(val / 12.0, 2) : Math.Round(val, 1);
             if (rule >= 3) { try { _value.Value = (decimal)Math.Max(0.1, Math.Min(500, shown)); } catch { } }
         }
-        catch { _rule.SelectedIndex = 0; }
+        catch { SetRuleUI(0); }
         _loading = false;
     }
 
-    private void UpdateValueEnabled()
+    private void SetRuleUI(int rule)
     {
-        int rule = _rule.SelectedIndex;
-        bool needVal = (rule >= 3);                      // 最小值/固定值/多倍需要数值
+        _loading = true;
+        try
+        {
+            for (int i = 0; i < _rbs.Length; i++) { _rbs[i].Checked = (i == rule); }
+            UpdateValueUI(rule);
+        }
+        finally { _loading = false; }
+    }
+
+    private void UpdateValueUI(int rule)
+    {
+        bool needVal = (rule >= 3);
         _value.Enabled = needVal;
-        // 单位标注与精度：最小值/固定值 = 磅（整数）；多倍 = 倍（两位小数）——用户要求固定值为整数磅
-        if (rule == 5) { _lblUnit.Text = "倍"; _value.DecimalPlaces = 2; }
-        else if (rule >= 3) { _lblUnit.Text = "磅"; _value.DecimalPlaces = 0; }
-        else { _lblUnit.Text = ""; _value.DecimalPlaces = 2; }
+        _lblUnit.Text = (rule == 5) ? "倍" : "磅";
+        _value.DecimalPlaces = (rule == 5) ? 2 : 0;
+        _value.Increment = (rule == 5) ? 0.5M : 1M;
         if (needVal && _value.Value == 0.1M && rule == 5) { try { _value.Value = 1.5M; } catch { } }
         if (needVal && _value.Value == 0.1M && rule == 4) { try { _value.Value = 28M; } catch { } }
     }
 
-    private void Apply()
+    private void SetRule(int rule)
     {
-        int rule = _rule.SelectedIndex;
-        double v = (double)_value.Value;
-        _apply(rule, v);                                  // 立即生效（选区段落）
+        SetRuleUI(rule);
+        ApplyNow();
+    }
+
+    private void ApplyNow()
+    {
+        int rule = -1;
+        for (int i = 0; i < _rbs.Length; i++) { if (_rbs[i].Checked) { rule = i; break; } }
+        if (rule < 0) { return; }
+        if (rule < 3) { _apply(rule, 12.0); return; }
+        _apply(rule, (double)_value.Value);
     }
 }
