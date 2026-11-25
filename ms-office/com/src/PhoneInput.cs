@@ -706,6 +706,16 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _inst.Activate();
     }
 
+    protected override System.Windows.Forms.CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ClassStyle |= 0x00020000;                     // CS_DROPSHADOW：无边框窗体的投影阴影
+            return cp;
+        }
+    }
+
     public LineSpacingForm(Func<Tuple<int, double>> getCur, Action<int, double> apply)
     {
         _getCur = getCur; _apply = apply;
