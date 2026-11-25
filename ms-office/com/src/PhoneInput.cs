@@ -715,7 +715,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
                 if (x < area.Left) { x = area.Left + 4; }
                 if (y < area.Top) { y = area.Top + 4; }
                 _inst.Location = new System.Drawing.Point(x, y);
-                Connect.Log("LineSpacingForm shown size=" + _inst.Width + "x" + _inst.Height +
+                CustomToolbar2.Connect.Log("LineSpacingForm shown size=" + _inst.Width + "x" + _inst.Height +
                     " at " + _inst.Location.X + "," + _inst.Location.Y);
             }
             catch { }
