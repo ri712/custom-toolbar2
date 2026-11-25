@@ -725,7 +725,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         FormClosed += (s, e) => _inst = null;
 
         var flow = new System.Windows.Forms.FlowLayoutPanel { FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 3, 3, 0) });
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "行距:", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0), Padding = new System.Windows.Forms.Padding(0, 4, 0, 0) });
         // 自定义下拉面板（高 22，点击浮出选项列表）
         _ruleText = new System.Windows.Forms.Label
         {
@@ -733,17 +733,18 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle,
             BackColor = System.Drawing.Color.White,
             TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
-            Margin = new System.Windows.Forms.Padding(3, 3, 0, 0),
+            Margin = new System.Windows.Forms.Padding(3, 0, 0, 0),
+            Padding = new System.Windows.Forms.Padding(0, 2, 0, 0),   // 面板内文字下移（用户要求：单倍行距下移）
             Cursor = System.Windows.Forms.Cursors.Hand,
         };
         _ruleText.Click += (s, e) => ShowList();
         flow.Controls.Add(_ruleText);
-        var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 3, 0, 0) };
+        var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 0, 0, 0) };
         btn.Click += (s, e) => ShowList();
         flow.Controls.Add(btn);
-        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 3, 3, 0) });
+        flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 0, 3, 0), Padding = new System.Windows.Forms.Padding(0, 4, 0, 0) });
         // 数值框（单行 TextBox 高 22，KeyPress 过滤数字）
-        _value = new System.Windows.Forms.TextBox { Width = 80, Height = 22, BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle, Margin = new System.Windows.Forms.Padding(3, 3, 3, 0) };
+        _value = new System.Windows.Forms.TextBox { Width = 80, Height = 22, BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle, Margin = new System.Windows.Forms.Padding(3, 0, 3, 0) };
         _value.KeyPress += (s, e) =>
         {
             bool ok = (e.KeyChar >= '0' && e.KeyChar <= '9') || e.KeyChar == '.' || e.KeyChar == 8;
@@ -760,7 +761,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         // 数值框右侧的上下小按钮（spinner 样式，用户要求）
         // spinner 横排（用户要求：^ 的反方向符号加到按钮的后面）——▲ 在前，▼ 紧随其后
         // spinner 纵向排列（用户要求）：▲ 上、▼ 下，叠放贴在数值框右侧
-        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(44, 22), Margin = new System.Windows.Forms.Padding(0, 3, 3, 0) };
+        var spin = new System.Windows.Forms.Panel { Size = new System.Drawing.Size(44, 22), Margin = new System.Windows.Forms.Padding(0, 0, 3, 0) };
         var upBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 0), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(true), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
         var downBtn = new System.Windows.Forms.Button { Size = new System.Drawing.Size(44, 11), Location = new System.Drawing.Point(0, 11), Margin = new System.Windows.Forms.Padding(0), FlatStyle = System.Windows.Forms.FlatStyle.Flat, Image = MakeArrow(false), ImageAlign = System.Drawing.ContentAlignment.MiddleCenter };
         upBtn.Click += (s, e) => Adjust(1);
