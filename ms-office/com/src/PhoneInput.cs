@@ -687,8 +687,10 @@ internal class LineSpacingForm : System.Windows.Forms.Form
     private static LineSpacingForm _inst;
     internal static bool IsVisible { get { return _inst != null && !_inst.IsDisposed; } }
     private System.Windows.Forms.RadioButton[] _rbs;
-    private System.Windows.Forms.NumericUpDown _value;
-    private System.Windows.Forms.Label _lblUnit;
+    private System.Windows.Forms.NumericUpDown _nudFixed;    // 固定值的磅数
+    private System.Windows.Forms.Label _lblFixed;
+    private System.Windows.Forms.NumericUpDown _nudMulti;    // 多倍行距的倍数
+    private System.Windows.Forms.Label _lblMulti;
     private Func<Tuple<int, double>> _getCur;
     private Action<int, double> _apply;
     private bool _loading;
@@ -763,21 +765,35 @@ internal class LineSpacingForm : System.Windows.Forms.Form
                 flow.Controls.Add(sep);
             }
         }
-        // 数值控件放在「固定值」右边（用户要求：数值移到固定值的右边）；
-        // 最小值/多倍行距选中也用同一 NUD（单位随规则切换）
+        // 固定值行：radio[4] + 数值(磅)，未选中则隐藏（用户要求）
         var valRow = new System.Windows.Forms.FlowLayoutPanel
         {
             FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
             AutoSize = true, WrapContents = false,
             Margin = new System.Windows.Forms.Padding(0, 1, 0, 1),
         };
-        valRow.Controls.Add(_rbs[4]);                       // 固定值 radio（显示序 4）
-        _value = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
-        _value.ValueChanged += (s, e) => { if (!_loading) { ApplyNow(); } };
-        valRow.Controls.Add(_value);
-        _lblUnit = new System.Windows.Forms.Label { Text = "磅", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 6, 0, 0) };
-        valRow.Controls.Add(_lblUnit);
+        valRow.Controls.Add(_rbs[4]);
+        _nudFixed = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
+        _nudFixed.ValueChanged += (s, e) => { if (!_loading && _rbs[4].Checked) { ApplyNow(); } };
+        valRow.Controls.Add(_nudFixed);
+        _lblFixed = new System.Windows.Forms.Label { Text = "磅", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 6, 0, 0) };
+        valRow.Controls.Add(_lblFixed);
         flow.Controls.Add(valRow);
+
+        // 多倍行距行：radio[5] + 数值(倍)，不选中则隐藏（用户要求）
+        var multiRow = new System.Windows.Forms.FlowLayoutPanel
+        {
+            FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
+            AutoSize = true, WrapContents = false,
+            Margin = new System.Windows.Forms.Padding(0, 1, 0, 1),
+        };
+        multiRow.Controls.Add(_rbs[5]);
+        _nudMulti = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
+        _nudMulti.ValueChanged += (s, e) => { if (!_loading && _rbs[5].Checked) { ApplyNow(); } };
+        multiRow.Controls.Add(_nudMulti);
+        _lblMulti = new System.Windows.Forms.Label { Text = "倍", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 6, 0, 0) };
+        multiRow.Controls.Add(_lblMulti);
+        flow.Controls.Add(multiRow);
         Controls.Add(flow);
 
         // 初始化为当前段落状态
@@ -787,8 +803,8 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             var cur = getCur();
             int rule = cur.Item1; double val = cur.Item2;
             SetRuleUI(rule);
-            double shown = (rule == 5) ? Math.Round(val / 12.0, 2) : Math.Round(val, 1);
-            if (rule >= 3) { try { _value.Value = (decimal)Math.Max(0.1, Math.Min(500, shown)); } catch { } }
+            if (rule == 4) { try { _nudFixed.Value = (decimal)Math.Max(0.1, Math.Min(500, Math.Round(val, 0))); } catch { } }
+            if (rule == 5) { try { _nudMulti.Value = (decimal)Math.Max(0.1, Math.Min(500, Math.Round(val / 12.0, 2))); } catch { } }
         }
         catch { SetRuleUI(0); }
         _loading = false;
@@ -807,13 +823,14 @@ internal class LineSpacingForm : System.Windows.Forms.Form
 
     private void UpdateValueUI(int rule)
     {
-        bool needVal = (rule >= 3);
-        _value.Enabled = needVal;
-        _lblUnit.Text = (rule == 5) ? "倍" : "磅";
-        _value.DecimalPlaces = (rule == 5) ? 2 : 0;
-        _value.Increment = (rule == 5) ? 0.5M : 1M;
-        if (needVal && _value.Value == 0.1M && rule == 5) { try { _value.Value = 1.5M; } catch { } }
-        if (needVal && _value.Value == 0.1M && rule == 4) { try { _value.Value = 25M; } catch { } }   // 固定值默认 25 磅（用户要求）
+        // 只显示选中行的数值控件（用户要求：不选中则隐藏）
+        bool fixedSel = (rule == 4);
+        bool multiSel = (rule == 5);
+        _nudFixed.Visible = fixedSel;
+        _lblFixed.Visible = fixedSel;
+        _nudMulti.Visible = multiSel;
+        _lblMulti.Visible = multiSel;
+        if (multiSel && _nudMulti.Value == 0.1M) { try { _nudMulti.Value = 1.5M; } catch { } }
     }
 
     private void SetRule(int rule)
@@ -828,6 +845,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         for (int i = 0; i < _rbs.Length; i++) { if (_rbs[i].Checked) { rule = i; break; } }
         if (rule < 0) { return; }
         if (rule < 3) { _apply(rule, 12.0); return; }
-        _apply(rule, (double)_value.Value);
+        if (rule == 4) { _apply(4, (double)_nudFixed.Value); }
+        else { _apply(5, (double)_nudMulti.Value); }
     }
 }
