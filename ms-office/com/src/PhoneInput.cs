@@ -733,13 +733,13 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle,
             BackColor = System.Drawing.Color.White,
             TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
-            Margin = new System.Windows.Forms.Padding(3, 0, 0, 0),
-            Padding = new System.Windows.Forms.Padding(0, 4, 0, 0),   // 面板内文字下移（用户要求：单倍行距下移）
+            Margin = new System.Windows.Forms.Padding(3, 3, 0, 0),
+            Padding = new System.Windows.Forms.Padding(0, 2, 0, 0),   // 面板内文字微调
             Cursor = System.Windows.Forms.Cursors.Hand,
         };
         _ruleText.Click += (s, e) => ShowList();
         flow.Controls.Add(_ruleText);
-        var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 0, 0, 0) };
+        var btn = new System.Windows.Forms.Button { Text = "▼", Size = new System.Drawing.Size(26, 22), Margin = new System.Windows.Forms.Padding(0, 3, 0, 0) };
         btn.Click += (s, e) => ShowList();
         flow.Controls.Add(btn);
         flow.Controls.Add(new System.Windows.Forms.Label { Text = "设置值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(8, 0, 3, 0), Padding = new System.Windows.Forms.Padding(0, 4, 0, 0) });
