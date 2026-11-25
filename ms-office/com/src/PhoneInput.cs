@@ -742,9 +742,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         TopMost = true;
         ShowInTaskbar = false;
         BackColor = System.Drawing.Color.White;
-        AutoSize = true;                                            // 高度自适应内容（固定 220 仍裁，用户反馈）
-        AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-        ClientSize = new System.Drawing.Size(280, 10);              // 宽度固定 280，高度交给 AutoSize
+        ClientSize = new System.Drawing.Size(280, 240);             // 固定尺寸（AutoSize+Dock=Fill 组合会塌缩成 32x12，日志实测）
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
         Padding = new System.Windows.Forms.Padding(16, 6, 16, 6);   // 右移回调：56 太狠，回 16
         Font = new System.Drawing.Font("Microsoft YaHei UI", 10f);
