@@ -729,7 +729,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         BackColor = System.Drawing.Color.White;
         AutoSize = true;
         AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-        Padding = new System.Windows.Forms.Padding(24, 6, 24, 6);   // 用户要求：文字与选择框再右移
+        Padding = new System.Windows.Forms.Padding(40, 6, 40, 6);   // 用户反馈 8px 不明显，加大到 40
         Font = new System.Drawing.Font("Microsoft YaHei UI", 10f);
         Deactivate += (s, e) => Close();
         FormClosed += (s, e) => _inst = null;
