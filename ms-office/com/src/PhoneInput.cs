@@ -784,7 +784,8 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         var valRow = new System.Windows.Forms.FlowLayoutPanel
         {
             FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
-            AutoSize = true, WrapContents = false,
+            AutoSize = false, Size = new System.Drawing.Size(240, 26),   // 锁死行高，子控件显隐不重排
+            WrapContents = false,
             Margin = new System.Windows.Forms.Padding(12, 1, 0, 1),
         };
         _rbs[4].Margin = new System.Windows.Forms.Padding(0, 1, 0, 1);   // 面板内已有 margin 12，radio 自身归零避免双重缩进
@@ -802,7 +803,8 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         var multiRow = new System.Windows.Forms.FlowLayoutPanel
         {
             FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
-            AutoSize = true, WrapContents = false,
+            AutoSize = false, Size = new System.Drawing.Size(240, 26),   // 锁死行高
+            WrapContents = false,
             Margin = new System.Windows.Forms.Padding(12, 1, 0, 1),
         };
         _rbs[5].Margin = new System.Windows.Forms.Padding(0, 1, 0, 1);
