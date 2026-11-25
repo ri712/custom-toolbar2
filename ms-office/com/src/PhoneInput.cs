@@ -734,7 +734,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             BackColor = System.Drawing.Color.White,
             TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
             Margin = new System.Windows.Forms.Padding(3, 0, 0, 0),
-            Padding = new System.Windows.Forms.Padding(0, 2, 0, 0),   // 面板内文字下移（用户要求：单倍行距下移）
+            Padding = new System.Windows.Forms.Padding(0, 4, 0, 0),   // 面板内文字下移（用户要求：单倍行距下移）
             Cursor = System.Windows.Forms.Cursors.Hand,
         };
         _ruleText.Click += (s, e) => ShowList();
