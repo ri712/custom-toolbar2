@@ -731,9 +731,9 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         TopMost = true;
         ShowInTaskbar = false;
         BackColor = System.Drawing.Color.White;
-        ClientSize = new System.Drawing.Size(280, 0);               // 固定宽度 280（用户要求），高度自适应内容
+        ClientSize = new System.Drawing.Size(280, 176);             // 固定尺寸（用户要求固定宽度）
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
-        Padding = new System.Windows.Forms.Padding(56, 6, 24, 8);   // 用户要求：内容再右移（左 40→56），右收窄
+        Padding = new System.Windows.Forms.Padding(56, 6, 16, 6);   // 内容右移：左 56（Dock 子控件 Padding 才生效）
         Font = new System.Drawing.Font("Microsoft YaHei UI", 10f);
         Deactivate += (s, e) => Close();
         FormClosed += (s, e) => _inst = null;
@@ -742,7 +742,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         var flow = new System.Windows.Forms.FlowLayoutPanel
         {
             FlowDirection = System.Windows.Forms.FlowDirection.TopDown,
-            AutoSize = true,
+            Dock = System.Windows.Forms.DockStyle.Fill,             // Dock 才会应用 Form.Padding（之前 padding 从未生效的原因）
             WrapContents = false,
             Margin = new System.Windows.Forms.Padding(0),
         };
@@ -752,7 +752,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             var rb = new System.Windows.Forms.RadioButton
             {
                 Text = RuleNames[i], AutoSize = true,
-                Margin = new System.Windows.Forms.Padding(0, 1, 0, 1),
+                Margin = new System.Windows.Forms.Padding(12, 1, 0, 1),
             };
             int idx = i;
             rb.CheckedChanged += (s, e) => { if (!_loading && rb.Checked) { SetRule(idx); } };
@@ -774,7 +774,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         {
             FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
             AutoSize = true, WrapContents = false,
-            Margin = new System.Windows.Forms.Padding(0, 1, 0, 1),
+            Margin = new System.Windows.Forms.Padding(12, 1, 0, 1),
         };
         valRow.Controls.Add(_rbs[4]);
         _nudFixed = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
@@ -789,7 +789,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         {
             FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
             AutoSize = true, WrapContents = false,
-            Margin = new System.Windows.Forms.Padding(0, 1, 0, 1),
+            Margin = new System.Windows.Forms.Padding(12, 1, 0, 1),
         };
         multiRow.Controls.Add(_rbs[5]);
         _nudMulti = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
