@@ -830,6 +830,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _lblFixed.Visible = fixedSel;
         _nudMulti.Visible = multiSel;
         _lblMulti.Visible = multiSel;
+        if (fixedSel && _nudFixed.Value == 0.1M) { try { _nudFixed.Value = 25M; } catch { } }   // 固定值默认 25 磅（用户要求）
         if (multiSel && _nudMulti.Value == 0.1M) { try { _nudMulti.Value = 1.5M; } catch { } }
     }
 
