@@ -752,7 +752,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             rb.CheckedChanged += (s, e) => { if (!_loading && rb.Checked) { SetRule(idx); } };
             _rbs[i] = rb;
             if (i != 4) { flow.Controls.Add(rb); }           // 4=固定值，另置于数值行内
-            if (i == 5)                                       // 分割线：多倍行距上面（固定值组与多倍之间）
+            if (i == 4)                                       // 分割线：最小值下面、固定值上面（基础/自定义分组）
             {
                 var sep = new System.Windows.Forms.Label
                 {
