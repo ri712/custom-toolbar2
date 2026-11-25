@@ -813,7 +813,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _value.DecimalPlaces = (rule == 5) ? 2 : 0;
         _value.Increment = (rule == 5) ? 0.5M : 1M;
         if (needVal && _value.Value == 0.1M && rule == 5) { try { _value.Value = 1.5M; } catch { } }
-        if (needVal && _value.Value == 0.1M && rule == 4) { try { _value.Value = 28M; } catch { } }
+        if (needVal && _value.Value == 0.1M && rule == 4) { try { _value.Value = 25M; } catch { } }   // 固定值默认 25 磅（用户要求）
     }
 
     private void SetRule(int rule)
