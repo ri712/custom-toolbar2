@@ -789,7 +789,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         };
         _rbs[4].Margin = new System.Windows.Forms.Padding(0, 1, 0, 1);   // 面板内已有 margin 12，radio 自身归零避免双重缩进
         _rbs[4].AutoSize = false;                                        // 固定同宽，让两行数值框对齐（用户要求）
-        _rbs[4].Size = new System.Drawing.Size(110, 26);   // 90 裁掉「值」字，110 完整显示
+        _rbs[4].Size = new System.Drawing.Size(125, 26);   // 110 连「多倍行距」四字都裁（「距」），125 完整
         valRow.Controls.Add(_rbs[4]);
         _nudFixed = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
         _nudFixed.ValueChanged += (s, e) => { if (!_loading && _rbs[4].Checked) { ApplyNow(); } };
@@ -807,7 +807,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         };
         _rbs[5].Margin = new System.Windows.Forms.Padding(0, 1, 0, 1);
         _rbs[5].AutoSize = false;
-        _rbs[5].Size = new System.Drawing.Size(110, 26);
+        _rbs[5].Size = new System.Drawing.Size(125, 26);
         multiRow.Controls.Add(_rbs[5]);
         _nudMulti = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 2, Increment = 0.5M, Margin = new System.Windows.Forms.Padding(14, 3, 2, 0) };
         _nudMulti.ValueChanged += (s, e) => { if (!_loading && _rbs[5].Checked) { ApplyNow(); } };
