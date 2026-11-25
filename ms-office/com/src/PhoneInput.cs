@@ -703,7 +703,11 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; if (onClosed != null) { onClosed(); } return; }
         _inst = new LineSpacingForm(getCur, apply);
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
-        _inst.Location = new System.Drawing.Point(p.X + 8, p.Y + 22);
+        // 防溢出：超屏幕右/下边缘时收回（内容右移加宽后更容易溢出）
+        var area = System.Windows.Forms.Screen.FromPoint(p).WorkingArea;
+        int x = Math.Min(p.X + 8, area.Right - _inst.Width - 4);
+        int y = Math.Min(p.Y + 22, area.Bottom - _inst.Height - 4);
+        _inst.Location = new System.Drawing.Point(x, y);
         if (onClosed != null) { _inst.FormClosed += (s, e) => onClosed(); }
         _inst.Show();
         _inst.Activate();
