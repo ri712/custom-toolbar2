@@ -704,6 +704,7 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         _inst = new LineSpacingForm(getCur, apply);
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
         if (onClosed != null) { _inst.FormClosed += (s, e) => onClosed(); }
+        _inst.Location = new System.Drawing.Point(p.X + 8, p.Y + 22);   // 初始位置（Manual 定位必须设，否则浮窗落在 (0,0)）
         _inst.Shown += (s, e) =>
         {                                                            // AutoSize 尺寸确定后再做屏幕防溢出
             try
