@@ -703,12 +703,20 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; if (onClosed != null) { onClosed(); } return; }
         _inst = new LineSpacingForm(getCur, apply);
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
-        // 防溢出：超屏幕右/下边缘时收回（内容右移加宽后更容易溢出）
-        var area = System.Windows.Forms.Screen.FromPoint(p).WorkingArea;
-        int x = Math.Min(p.X + 8, area.Right - _inst.Width - 4);
-        int y = Math.Min(p.Y + 22, area.Bottom - _inst.Height - 4);
-        _inst.Location = new System.Drawing.Point(x, y);
         if (onClosed != null) { _inst.FormClosed += (s, e) => onClosed(); }
+        _inst.Shown += (s, e) =>
+        {                                                            // AutoSize 尺寸确定后再做屏幕防溢出
+            try
+            {
+                var area = System.Windows.Forms.Screen.FromPoint(_inst.Location).WorkingArea;
+                int x = Math.Min(_inst.Location.X, area.Right - _inst.Width - 4);
+                int y = Math.Min(_inst.Location.Y, area.Bottom - _inst.Height - 4);
+                if (x < area.Left) { x = area.Left + 4; }
+                if (y < area.Top) { y = area.Top + 4; }
+                _inst.Location = new System.Drawing.Point(x, y);
+            }
+            catch { }
+        };
         _inst.Show();
         _inst.Activate();
     }
@@ -731,7 +739,9 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         TopMost = true;
         ShowInTaskbar = false;
         BackColor = System.Drawing.Color.White;
-        ClientSize = new System.Drawing.Size(280, 220);             // 固定尺寸，加高到完整显示全部选项（用户反馈）
+        AutoSize = true;                                            // 高度自适应内容（固定 220 仍裁，用户反馈）
+        AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        ClientSize = new System.Drawing.Size(280, 10);              // 宽度固定 280，高度交给 AutoSize
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
         Padding = new System.Windows.Forms.Padding(16, 6, 16, 6);   // 右移回调：56 太狠，回 16
         Font = new System.Drawing.Font("Microsoft YaHei UI", 10f);
