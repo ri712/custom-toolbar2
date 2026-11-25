@@ -740,20 +740,21 @@ internal class LineSpacingForm : System.Windows.Forms.Form
             int idx = i;
             rb.CheckedChanged += (s, e) => { if (!_loading && rb.Checked) { SetRule(idx); } };
             _rbs[i] = rb;
-            flow.Controls.Add(rb);
+            if (i != 4) { flow.Controls.Add(rb); }           // 4=固定值，另置于数值行内
         }
-        // 数值行（最小值/固定值/多倍行距需要数值）
+        // 数值控件放在「固定值」右边（用户要求：数值移到固定值的右边）；
+        // 最小值/多倍行距选中也用同一 NUD（单位随规则切换）
         var valRow = new System.Windows.Forms.FlowLayoutPanel
         {
             FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight,
             AutoSize = true, WrapContents = false,
-            Margin = new System.Windows.Forms.Padding(18, 2, 0, 0),
+            Margin = new System.Windows.Forms.Padding(0, 1, 0, 1),
         };
-        valRow.Controls.Add(new System.Windows.Forms.Label { Text = "数值:", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 5, 4, 0) });
-        _value = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(0, 1, 4, 0) };
+        valRow.Controls.Add(_rbs[4]);                       // 固定值 radio
+        _value = new System.Windows.Forms.NumericUpDown { Width = 70, Minimum = 0.1M, Maximum = 500M, DecimalPlaces = 0, Increment = 1M, Margin = new System.Windows.Forms.Padding(2, 3, 2, 0) };
         _value.ValueChanged += (s, e) => { if (!_loading) { ApplyNow(); } };
         valRow.Controls.Add(_value);
-        _lblUnit = new System.Windows.Forms.Label { Text = "磅", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 5, 0, 0) };
+        _lblUnit = new System.Windows.Forms.Label { Text = "磅", AutoSize = true, Margin = new System.Windows.Forms.Padding(0, 6, 0, 0) };
         valRow.Controls.Add(_lblUnit);
         flow.Controls.Add(valRow);
         Controls.Add(flow);
