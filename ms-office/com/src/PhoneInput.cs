@@ -896,20 +896,20 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         TopMost = true;
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(760, 260);               // 加大窗口，常用/格式各起一列（7 项×2 组分两列显示）
+        ClientSize = new System.Drawing.Size(800, 280);               // 每组占两列（常用 7+7、格式 8+7）
 
         var listCommon = new System.Windows.Forms.CheckedListBox
         {
             CheckOnClick = true,
             Dock = System.Windows.Forms.DockStyle.Fill,
-            MultiColumn = false,                                      // 常用一列
+            MultiColumn = true, ColumnWidth = 190,                    // 常用占两列
             IntegralHeight = false,
         };
         var listFmt = new System.Windows.Forms.CheckedListBox
         {
             CheckOnClick = true,
             Dock = System.Windows.Forms.DockStyle.Fill,
-            MultiColumn = false,                                      // 格式一列
+            MultiColumn = true, ColumnWidth = 190,                    // 格式占两列
             IntegralHeight = false,
         };
         var split = new System.Windows.Forms.SplitContainer { Dock = System.Windows.Forms.DockStyle.Fill, BorderStyle = System.Windows.Forms.BorderStyle.None, SplitterDistance = 360 };
