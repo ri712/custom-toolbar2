@@ -896,7 +896,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         TopMost = true;
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(740, 280);               // 每组占两列（列宽收窄）
+        ClientSize = new System.Drawing.Size(740, 230);               // 列表高约 195 只装 7 行——格式 8 项自动分两列
 
         var listCommon = new System.Windows.Forms.CheckedListBox
         {
