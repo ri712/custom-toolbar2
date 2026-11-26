@@ -896,19 +896,27 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         TopMost = true;
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(560, 230);
+        ClientSize = new System.Drawing.Size(760, 260);               // 加大窗口，常用/格式各起一列（7 项×2 组分两列显示）
 
-        var list = new System.Windows.Forms.CheckedListBox
+        var listCommon = new System.Windows.Forms.CheckedListBox
         {
             CheckOnClick = true,
             Dock = System.Windows.Forms.DockStyle.Fill,
-            MultiColumn = true,
-            ColumnWidth = 175,
-            ThreeDCheckBoxes = false,
+            MultiColumn = false,                                      // 常用一列
+            IntegralHeight = false,
         };
+        var listFmt = new System.Windows.Forms.CheckedListBox
+        {
+            CheckOnClick = true,
+            Dock = System.Windows.Forms.DockStyle.Fill,
+            MultiColumn = false,                                      // 格式一列
+            IntegralHeight = false,
+        };
+        var split = new System.Windows.Forms.SplitContainer { Dock = System.Windows.Forms.DockStyle.Fill, BorderStyle = System.Windows.Forms.BorderStyle.None, SplitterDistance = 360 };
 
-        // 分组装配：常用（非格式项）、格式（fmt/字体/行距/边框/段落）
-        var commonIds = new HashSet<string> { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" };
+        // 分组装配：常用（非格式项）、格式（fmt/字体/行距/边框/段落）——各自独立一列
+        _commonIds = new HashSet<string> { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" };
+        var commonIds = _commonIds;
         var entries = new List<Entry>();
         entries.Add(new Entry { GroupId = "grpCommon", Display = "常用（全部）" });
         foreach (var kv in items) { if (commonIds.Contains(kv.Key)) { entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); } }
@@ -921,23 +929,37 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             var en = entries[i];
             if (en.GroupId != null) { check = isGroupAllHidden(en.GroupId); }
             else { check = hidden.Contains(en.Id); }
-            list.Items.Add(en.Display, check);
+            // 常用组及其成员进左列，格式组及其成员进右列
+            var target = (en.GroupId == "grpCommon" || (en.GroupId == null && commonIds.Contains(en.Id))) ? listCommon : listFmt;
+            target.Items.Add(en.Display, check);
         }
 
         _entries = entries;
-        _list = list;
         _onToggle = onToggle;
         _allHidden = isGroupAllHidden;
         _noneHidden = isGroupNoneHidden;
-        list.ItemCheck += OnItemCheck;
-        Controls.Add(list);
+        _listCommon = listCommon;
+        _listFmt = listFmt;
+        listCommon.ItemCheck += OnItemCheck;
+        listFmt.ItemCheck += OnItemCheck;
+        split.Panel1.Controls.Add(listCommon);
+        split.Panel2.Controls.Add(listFmt);
+        Controls.Add(split);
     }
 
     private List<Entry> _entries;
-    private System.Windows.Forms.CheckedListBox _list;
+    private System.Windows.Forms.CheckedListBox _listCommon;
+    private System.Windows.Forms.CheckedListBox _listFmt;
+
+    // 找到条目所在的列表（组条目按 GroupId，普通条目按 Id 是否在常用清单）
+    private System.Windows.Forms.CheckedListBox ListOf(Entry en)
+    {
+        return (en.GroupId == "grpCommon" || (en.GroupId == null && en.Id != null && _commonIds.Contains(en.Id))) ? _listCommon : _listFmt;
+    }
     private Action<string, bool> _onToggle;
     private Func<string, bool> _allHidden;
     private Func<string, bool> _noneHidden;
+    private HashSet<string> _commonIds;
     private bool _syncing;                                              // 程序内联锁，防递归
 
     private void OnItemCheck(object sender, System.Windows.Forms.ItemCheckEventArgs e)
@@ -952,11 +974,12 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             {
                 // 组标题：勾选 = 隐藏整组；取消 = 整组恢复
                 var members = GetGroupMemberIndexes(e.Index);
+                var box = ListOf(en);
                 foreach (int mi in members)
                 {
                     bool target = nowChecked;
-                    bool cur = _list.GetItemChecked(mi);
-                    if (cur != target) { _list.SetItemChecked(mi, target); }
+                    bool cur = box.GetItemChecked(mi);
+                    if (cur != target) { box.SetItemChecked(mi, target); }
                     _onToggle(_entries[mi].Id, target);
                 }
             }
@@ -972,7 +995,8 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
     private System.Collections.Generic.List<int> GetGroupMemberIndexes(int groupIndex)
     {
         var r = new System.Collections.Generic.List<int>();
-        for (int i = groupIndex + 1; i < _entries.Count && _entries[i].GroupId == null; i++) { r.Add(i); }
+        var box = ListOf(_entries[groupIndex]);
+        for (int i = groupIndex + 1; i < _entries.Count && _entries[i].GroupId == null && ListOf(_entries[i]) == box; i++) { r.Add(i); }
         return r;
     }
 
@@ -983,12 +1007,13 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         for (int i = itemIndex; i >= 0; i--) { if (_entries[i].GroupId != null) { gi = i; break; } }
         if (gi < 0) { return; }
         var members = GetGroupMemberIndexes(gi);
+        var box = ListOf(_entries[gi]);
         int checkedCount = 0;
-        foreach (int mi in members) { if (_list.GetItemChecked(mi)) { checkedCount++; } }
+        foreach (int mi in members) { if (box.GetItemChecked(mi)) { checkedCount++; } }
         var state = (checkedCount == 0) ? System.Windows.Forms.CheckState.Unchecked
                   : (checkedCount == members.Count) ? System.Windows.Forms.CheckState.Checked
                   : System.Windows.Forms.CheckState.Indeterminate;
-        _list.SetItemCheckState(gi, state);
+        box.SetItemCheckState(gi, state);
     }
 }
 
