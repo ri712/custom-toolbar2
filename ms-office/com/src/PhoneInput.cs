@@ -892,7 +892,6 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         {
             CheckOnClick = true,                                   // 单击即勾选，即时生效
             Dock = System.Windows.Forms.DockStyle.Fill,
-            CheckStyle = System.Windows.Forms.CheckStyle.Checked,
         };
         foreach (var kv in items)
         {
