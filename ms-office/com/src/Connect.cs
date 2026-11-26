@@ -1650,8 +1650,6 @@ namespace CustomToolbar2
                     new KeyValuePair<string, string>("cmdLineSpacing", "调整行距"),
                     new KeyValuePair<string, string>("cmdBordersShading", "边框和底纹"),
                     new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
-                    new KeyValuePair<string, string>("cmdFontColor", "字体颜色"),
-                    new KeyValuePair<string, string>("cmdHighlightColor", "突出显示颜色"),
                 };
                 HiddenButtonsDialogHost.Show(list, _hiddenCmds, (id, hide) =>
                 {
