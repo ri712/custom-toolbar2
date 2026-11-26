@@ -1538,6 +1538,17 @@ namespace CustomToolbar2
             catch (Exception ex) { Log("OnPhoneInput failed: " + ex.Message); }
         }
 
+        // 边框和底纹：打开 Word 对应对话框（用户要求）
+        public void OnBordersShading(Office.IRibbonControl control)
+        {
+            try
+            {
+                if (mHost == null) { Log("OnBordersShading: 无宿主"); return; }
+                mHost.ShowBordersShadingDialog();
+            }
+            catch (Exception ex) { Log("OnBordersShading failed: " + ex.Message); }
+        }
+
         // 行距浮窗（Word）：按钮下方出现，下拉/设置值立即生效；再点按钮或失焦关闭。
         // ⚠️ XML 里是 toggleButton——回调签名必须带 pressed 参数（v2.2 记忆：签名
         //    不匹配时宿主静默不调用，浮窗就不会出现）

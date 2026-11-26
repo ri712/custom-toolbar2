@@ -41,6 +41,9 @@ namespace CustomToolbar2
         // 把焦点移回文档编辑区（浮窗关闭后调用——点击工具栏关闭浮窗时焦点停在 ribbon）
         public virtual void FocusDocument() { }
 
+        // 打开 Word 的「边框和底纹」对话框（用户要求）
+        public virtual void ShowBordersShadingDialog() { }
+
         // 宿主程序路径 —— 用来区分 WPS 与 MS Office（两者 Application.Name 都叫 "Microsoft Excel"）
         public virtual string AppPath
         {
@@ -737,6 +740,17 @@ namespace CustomToolbar2
         {
             try { app.Activate(); Connect.Log("FocusDocument(word) ok"); }
             catch (Exception ex) { Connect.Log("FocusDocument(word) failed: " + ex.Message); }
+        }
+
+        public override void ShowBordersShadingDialog()
+        {
+            try
+            {
+                var dlg = app.Dialogs[Word.WdWordDialog.wdDialogFormatBordersAndShading];
+                dlg.Show();
+                Connect.Log("ShowBordersShadingDialog(word) ok");
+            }
+            catch (Exception ex) { Connect.Log("ShowBordersShadingDialog(word) failed: " + ex.Message); }
         }
 
         public override bool PhoneTextOp(int pos, int del, string text, out string newValue)
