@@ -8,9 +8,9 @@
       <tab id="tabCustomToolbar2" label="自定义工具栏2" insertAfterMso="TabAddIns">
 
         <group id="grpCommon" label="常用">
-          <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
-          <button id="cmdFileOpen" label="打开" onAction="OnMso" tag="FileOpen"/>
-          <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" onAction="OnMso" tag="FileSave"/>
+          <button id="cmdFileNew" label="新建" getVisible="IsCmdVisible" onAction="OnMso" tag="FileNew"/>
+          <button id="cmdFileOpen" label="打开" getVisible="IsCmdVisible" onAction="OnMso" tag="FileOpen"/>
+          <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" getVisible="IsCmdVisible" onAction="OnMso" tag="FileSave"/>
           <!-- 打印/预览（2026-10-15 应要求：打开"文件 → 打印"backstage，右侧带实时预览）。
                ⚠️ 命令的坑：
                - FilePrintPreview（打印预览）是 splitButton，必须 <control>（约定 15）；
@@ -19,13 +19,13 @@
                  就是"文件 → 打印"那一页；FilePrintMenu「预览和打印」是另一个等价入口）。
                FilePrint* 那些会**立即打印**的（FilePrintDefault/FilePrintQuick）别碰。
                探测记录 com\_printprobe.log，点击实测 com\_printbtn2.ps1。 -->
-          <button id="cmdPrintPreviewAndPrint" label="打印/预览" onAction="OnMso" tag="PrintPreviewAndPrint"/>
+          <button id="cmdPrintPreviewAndPrint" label="打印/预览" getVisible="IsCmdVisible" onAction="OnMso" tag="PrintPreviewAndPrint"/>
           <!-- 页面设置（2026-10-13 应要求加入）：原生"页面设置..."对话框。
                label 覆盖掉原生带省略号的名字，与 Excel/PPT 两个宿主保持一致。 -->
-          <button id="cmdPageSetupDialog" label="页面设置" onAction="OnMso" tag="PageSetupDialog"/>
-          <button id="cmdCut" label="剪切" onAction="OnMso" tag="Cut"/>
-          <button id="cmdCopy" label="复制" onAction="OnMso" tag="Copy"/>
-          <button id="cmdPaste" label="粘贴" onAction="OnMso" tag="Paste"/>
+          <button id="cmdPageSetupDialog" label="页面设置" getVisible="IsCmdVisible" onAction="OnMso" tag="PageSetupDialog"/>
+          <button id="cmdCut" label="剪切" getVisible="IsCmdVisible" onAction="OnMso" tag="Cut"/>
+          <button id="cmdCopy" label="复制" getVisible="IsCmdVisible" onAction="OnMso" tag="Copy"/>
+          <button id="cmdPaste" label="粘贴" getVisible="IsCmdVisible" onAction="OnMso" tag="Paste"/>
           <!-- 格式刷（2026-10-13 应要求加入）：单击用一次、双击连续用，这个语义由
                宿主自己的命令负责，自己写按钮反而做不出"双击保持"。
                注意：必须用 <control> 引用 —— FormatPainter 在宿主里是 toggleButton，
@@ -36,9 +36,9 @@
                可用态：getEnabled 只在 InvalidateControl 时才重算，所以宿主侧配了一个
                400ms 轮询（GetEnabledMso）→ 状态变了才 Invalidate → 该置灰就置灰。
                （曾经的教训是"自定义按钮挂 getEnabled 会永久禁用"——那是因为没人刷新它。） -->
-          <button id="cmdUndo" label="撤消" getEnabled="GetUndoEnabled" onAction="OnMso" tag="Undo"/>
-          <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" onAction="OnMso" tag="Redo"/>
-          <button id="cmdSelectAll" label="全选" onAction="OnMso" tag="SelectAll"/>
+          <button id="cmdUndo" label="撤消" getEnabled="GetUndoEnabled" getVisible="IsCmdVisible" onAction="OnMso" tag="Undo"/>
+          <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" getVisible="IsCmdVisible" onAction="OnMso" tag="Redo"/>
+          <button id="cmdSelectAll" label="全选" getVisible="IsCmdVisible" onAction="OnMso" tag="SelectAll"/>
           <!-- 表格工具（Word 专有，2026-10-13 应要求加入）：
                这两个是**模式切换**类命令，写成 <button idMso> 会被 Word **静默丢弃**
                （实测：XML 里有、功能区上不出现）；写成 <toggleButton idMso> 又会踩
@@ -70,8 +70,8 @@
                    getItemImage="GetAlignItemImage"
                    getSelectedItemIndex="GetAlignSelectedIndex"
                    onAction="OnAlignPick"/>
-          <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
-          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
+          <button id="cmdCapital" label="大写金额" getVisible="IsCmdVisible" onAction="OnCapitalAmount"/>
+          <button id="cmdPhoneInput" label="手机扫码输入" getVisible="IsCmdVisible" onAction="OnPhoneInput"/>
         </group>
 
 
@@ -85,7 +85,7 @@
           <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
           <comboBox idMso="Font" sizeString="微软雅黑"/>
           <comboBox idMso="FontSize" sizeString="小六00"/>
-          <button id="cmdFontDialog" label="字体设置" onAction="OnMso" tag="FontDialog"/>
+          <button id="cmdFontDialog" label="字体设置" getVisible="IsCmdVisible" onAction="OnMso" tag="FontDialog"/>
           <toggleButton id="fmtBold"      label="加粗"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
           <toggleButton id="fmtItalic"    label="倾斜"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
           <toggleButton id="fmtUnderline" label="下划线"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Underline"/>
@@ -95,9 +95,9 @@
           <toggleButton id="fmtAlignJustify" label="两端对齐" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignJustify"/>
           <toggleButton id="fmtSuper"     label="上标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
           <toggleButton id="fmtSub"       label="下标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
-          <toggleButton id="cmdLineSpacing" label="调整行距" getPressed="GetLineSpacingPressed" onAction="OnLineSpacing"/>
-          <button id="cmdBordersShading" label="边框和底纹" onAction="OnBordersShading"/>
-          <button id="cmdParagraphDialog" label="段落设置" onAction="OnMso" tag="ParagraphDialog"/>
+          <toggleButton id="cmdLineSpacing" label="调整行距" getPressed="GetLineSpacingPressed" getVisible="IsCmdVisible" onAction="OnLineSpacing"/>
+          <button id="cmdBordersShading" label="边框和底纹" getVisible="IsCmdVisible" onAction="OnBordersShading"/>
+          <button id="cmdParagraphDialog" label="段落设置" getVisible="IsCmdVisible" onAction="OnMso" tag="ParagraphDialog"/>
         </group>
 
         <group id="grpColor" label="颜色">
@@ -159,7 +159,8 @@
 
         <group id="grpAutoShow" label="设置">
           <toggleButton id="cmdAutoShowTab" label="自动切换"
-                        getPressed="GetAutoShowPressed" onAction="OnToggleAutoShow"/>
+                        getPressed="GetAutoShowPressed" getVisible="IsCmdVisible" onAction="OnToggleAutoShow"/>
+                      <button id="cmdHideButtons" label="隐藏按钮…" onAction="OnHideButtons"/>
                       <button id="cmdAbout" label="关于…" onAction="OnAbout"/>
         </group>
 

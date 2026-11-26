@@ -873,3 +873,53 @@ internal class LineSpacingForm : System.Windows.Forms.Form
         else { _apply(5, (double)_nudMulti.Value); }
     }
 }
+
+
+// ------------------------------------------------ 「隐藏按钮…」对话框：复选框列表，勾选=隐藏，即时生效
+internal class HiddenButtonsForm : System.Windows.Forms.Form
+{
+    public HiddenButtonsForm(System.Collections.Generic.List<KeyValuePair<string, string>> items,
+                             HashSet<string> hidden, Action<string, bool> onToggle)
+    {
+        Text = "隐藏按钮";
+        FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
+        MaximizeBox = false; MinimizeBox = false;
+        StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+        Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
+        ClientSize = new System.Drawing.Size(240, items.Count * 26 + 30);
+
+        var list = new System.Windows.Forms.CheckedListBox
+        {
+            CheckOnClick = true,                                   // 单击即勾选，即时生效
+            Dock = System.Windows.Forms.DockStyle.Fill,
+            CheckStyle = System.Windows.Forms.CheckStyle.Checked,
+        };
+        foreach (var kv in items)
+        {
+            list.Items.Add(kv.Value, hidden.Contains(kv.Key));
+        }
+        list.ItemCheck += (s, e) =>
+        {
+            // ItemCheck 时集合还没更新，用 e.NewValue
+            if (e.Index >= 0 && e.Index < items.Count) { onToggle(items[e.Index].Key, e.NewValue == System.Windows.Forms.CheckState.Checked); }
+        };
+        Controls.Add(list);
+    }
+}
+
+internal static partial class PhoneInputExtensions
+{
+}
+
+// 入口：创建并显示对话框（隐藏集合来自 Connect 的静态副本，用回调回写）
+internal static class HiddenButtonsDialogHost
+{
+    private static HiddenButtonsForm _inst;
+    public static void Show(System.Collections.Generic.List<KeyValuePair<string, string>> items,
+                            System.Collections.Generic.HashSet<string> hidden, Action<string, bool> onToggle)
+    {
+        if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; }
+        _inst = new HiddenButtonsForm(items, hidden, onToggle);
+        _inst.Show();
+    }
+}

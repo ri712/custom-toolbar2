@@ -228,6 +228,7 @@ namespace CustomToolbar2
         public void OnAddinLoad(Office.IRibbonUI ribbon)
         {
             mRibbon = ribbon;
+            LoadHiddenCmds();   // 载入持久化的隐藏按钮设置
             Log("OnAddinLoad");
 
             // 让宿主一打开就切到本加载项的选项卡。
@@ -1573,6 +1574,79 @@ namespace CustomToolbar2
                 LineSpacingForm.Toggle(getCur, apply, refresh);   // 显示/关闭（含失焦）都刷新按钮按下态
             }
             catch (Exception ex) { Log("OnLineSpacing failed: " + ex.Message); }
+        }
+
+        // ============ 隐藏按钮功能 ============
+        private static readonly HashSet<string> _hiddenCmds = new HashSet<string>();
+
+        private static void LoadHiddenCmds()
+        {
+            _hiddenCmds.Clear();
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\VB and VBA Program Settings\\CustomToolbar2\\Hidden"))
+                {
+                    if (key == null) { return; }
+                    foreach (var name in key.GetValueNames()) { if (key.GetValue(name) != null) { _hiddenCmds.Add(name); } }
+                }
+            }
+            catch (Exception ex) { Log("LoadHiddenCmds failed: " + ex.Message); }
+        }
+
+        internal static void SetCmdHidden(string id, bool hidden)
+        {
+            try
+            {
+                if (hidden) { _hiddenCmds.Add(id); } else { _hiddenCmds.Remove(id); }
+                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\VB and VBA Program Settings\\CustomToolbar2\\Hidden"))
+                {
+                    if (hidden) { key.SetValue(id, 1); } else { key.DeleteValue(id, false); }
+                }
+                Log("SetCmdHidden " + id + "=" + (hidden ? "1" : "0"));
+            }
+            catch (Exception ex) { Log("SetCmdHidden failed: " + ex.Message); }
+        }
+
+        // 每个自定义按钮的可见性回调（被勾选隐藏的返回 false）
+        public bool IsCmdVisible(Office.IRibbonControl control)
+        {
+            return !_hiddenCmds.Contains(control.Id);
+        }
+
+        // 「隐藏按钮…」对话框：列出除符号栏/设置组外的所有按钮，勾选=隐藏，即时生效
+        public void OnHideButtons(Office.IRibbonControl control)
+        {
+            try
+            {
+                LoadHiddenCmds();
+                var list = new List<KeyValuePair<string, string>>
+                {
+                    new KeyValuePair<string, string>("cmdFileNew", "新建"),
+                    new KeyValuePair<string, string>("cmdFileOpen", "打开"),
+                    new KeyValuePair<string, string>("cmdFileSave", "保存"),
+                    new KeyValuePair<string, string>("cmdPrintPreviewAndPrint", "打印/预览"),
+                    new KeyValuePair<string, string>("cmdPageSetupDialog", "页面设置"),
+                    new KeyValuePair<string, string>("cmdCut", "剪切"),
+                    new KeyValuePair<string, string>("cmdCopy", "复制"),
+                    new KeyValuePair<string, string>("cmdPaste", "粘贴"),
+                    new KeyValuePair<string, string>("cmdFormatPainter", "格式刷"),
+                    new KeyValuePair<string, string>("cmdUndo", "撤消"),
+                    new KeyValuePair<string, string>("cmdRedo", "恢复"),
+                    new KeyValuePair<string, string>("cmdSelectAll", "全选"),
+                    new KeyValuePair<string, string>("cmdCapital", "大写金额"),
+                    new KeyValuePair<string, string>("cmdPhoneInput", "手机扫码输入"),
+                    new KeyValuePair<string, string>("cmdFontDialog", "字体设置"),
+                    new KeyValuePair<string, string>("cmdLineSpacing", "调整行距"),
+                    new KeyValuePair<string, string>("cmdBordersShading", "边框和底纹"),
+                    new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
+                };
+                HiddenButtonsDialogHost.Show(list, _hiddenCmds, (id, hide) =>
+                {
+                    SetCmdHidden(id, hide);
+                    try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }   // 全部刷新，即时生效
+                });
+            }
+            catch (Exception ex) { Log("OnHideButtons failed: " + ex.Message); }
         }
 
         // 行距按钮的按下效果：浮窗显示中 = 按下（toggleButton getPressed）
