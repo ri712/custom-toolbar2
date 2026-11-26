@@ -878,34 +878,117 @@ internal class LineSpacingForm : System.Windows.Forms.Form
 // ------------------------------------------------ 「隐藏按钮…」对话框：复选框列表，勾选=隐藏，即时生效
 internal class HiddenButtonsForm : System.Windows.Forms.Form
 {
+    // 分组条目：组标题（带全选/全不选语义）+ 组内按钮
+    private class Entry
+    {
+        public string GroupId;                                  // null = 普通按钮项
+        public string Display;
+        public string Id;
+    }
+
     public HiddenButtonsForm(System.Collections.Generic.List<KeyValuePair<string, string>> items,
-                             HashSet<string> hidden, Action<string, bool> onToggle)
+                             HashSet<string> hidden, Action<string, bool> onToggle,
+                             Func<string, bool> isGroupAllHidden, Func<string, bool> isGroupNoneHidden)
     {
         Text = "隐藏按钮";
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
         MaximizeBox = false; MinimizeBox = false;
-        TopMost = true;                                            // 勾选刷新后不落到 Word 后面
+        TopMost = true;
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(540, 200);            // 3 列布局：每列 6 个
+        ClientSize = new System.Drawing.Size(560, 230);
 
         var list = new System.Windows.Forms.CheckedListBox
         {
-            CheckOnClick = true,                                   // 单击即勾选，即时生效
+            CheckOnClick = true,
             Dock = System.Windows.Forms.DockStyle.Fill,
-            MultiColumn = true,                                    // 横向分列：高 6 行 → 自动 3 列
-            ColumnWidth = 170,
+            MultiColumn = true,
+            ColumnWidth = 175,
+            ThreeDCheckBoxes = false,
         };
-        foreach (var kv in items)
+
+        // 分组装配：常用（非格式项）、格式（fmt/字体/行距/边框/段落）
+        var commonIds = new HashSet<string> { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" };
+        var entries = new List<Entry>();
+        entries.Add(new Entry { GroupId = "grpCommon", Display = "常用（全部）" });
+        foreach (var kv in items) { if (commonIds.Contains(kv.Key)) { entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); } }
+        entries.Add(new Entry { GroupId = "grpFmt", Display = "格式（全部）" });
+        foreach (var kv in items) { if (!commonIds.Contains(kv.Key)) { entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); } }
+
+        for (int i = 0; i < entries.Count; i++)
         {
-            list.Items.Add(kv.Value, hidden.Contains(kv.Key));
+            bool check;
+            var en = entries[i];
+            if (en.GroupId != null) { check = isGroupAllHidden(en.GroupId); }
+            else { check = hidden.Contains(en.Id); }
+            list.Items.Add(en.Display, check);
         }
-        list.ItemCheck += (s, e) =>
-        {
-            // ItemCheck 时集合还没更新，用 e.NewValue
-            if (e.Index >= 0 && e.Index < items.Count) { onToggle(items[e.Index].Key, e.NewValue == System.Windows.Forms.CheckState.Checked); }
-        };
+
+        _entries = entries;
+        _list = list;
+        _onToggle = onToggle;
+        _allHidden = isGroupAllHidden;
+        _noneHidden = isGroupNoneHidden;
+        list.ItemCheck += OnItemCheck;
         Controls.Add(list);
+    }
+
+    private List<Entry> _entries;
+    private System.Windows.Forms.CheckedListBox _list;
+    private Action<string, bool> _onToggle;
+    private Func<string, bool> _allHidden;
+    private Func<string, bool> _noneHidden;
+    private bool _syncing;                                              // 程序内联锁，防递归
+
+    private void OnItemCheck(object sender, System.Windows.Forms.ItemCheckEventArgs e)
+    {
+        if (_syncing) { return; }
+        _syncing = true;
+        try
+        {
+            var en = _entries[e.Index];
+            bool nowChecked = (e.NewValue == System.Windows.Forms.CheckState.Checked);
+            if (en.GroupId != null)
+            {
+                // 组标题：勾选 = 隐藏整组；取消 = 整组恢复
+                var members = GetGroupMemberIndexes(e.Index);
+                foreach (int mi in members)
+                {
+                    bool target = nowChecked;
+                    bool cur = _list.GetItemChecked(mi);
+                    if (cur != target) { _list.SetItemChecked(mi, target); }
+                    _onToggle(_entries[mi].Id, target);
+                }
+            }
+            else
+            {
+                _onToggle(en.Id, nowChecked);
+                RefreshGroupState(e.Index);
+            }
+        }
+        finally { _syncing = false; }
+    }
+
+    private System.Collections.Generic.List<int> GetGroupMemberIndexes(int groupIndex)
+    {
+        var r = new System.Collections.Generic.List<int>();
+        for (int i = groupIndex + 1; i < _entries.Count && _entries[i].GroupId == null; i++) { r.Add(i); }
+        return r;
+    }
+
+    // 单项勾选后刷新所属组的复选框三态（全勾/全不勾/部分）
+    private void RefreshGroupState(int itemIndex)
+    {
+        int gi = -1;
+        for (int i = itemIndex; i >= 0; i--) { if (_entries[i].GroupId != null) { gi = i; break; } }
+        if (gi < 0) { return; }
+        var members = GetGroupMemberIndexes(gi);
+        int checkedCount = 0;
+        foreach (int mi in members) { if (_list.GetItemChecked(mi)) { checkedCount++; } }
+        var state = (checkedCount == 0) ? System.Windows.Forms.CheckState.Unchecked
+                  : (checkedCount == members.Count) ? System.Windows.Forms.CheckState.Checked
+                  : System.Windows.Forms.CheckState.Indeterminate;
+        _list.SetItemCheckState(gi, state);
     }
 }
 
@@ -918,10 +1001,11 @@ internal static class HiddenButtonsDialogHost
 {
     private static HiddenButtonsForm _inst;
     public static void Show(System.Collections.Generic.List<KeyValuePair<string, string>> items,
-                            System.Collections.Generic.HashSet<string> hidden, Action<string, bool> onToggle)
+                            System.Collections.Generic.HashSet<string> hidden, Action<string, bool> onToggle,
+                            Func<string, bool> isGroupAllHidden, Func<string, bool> isGroupNoneHidden)
     {
         if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; }
-        _inst = new HiddenButtonsForm(items, hidden, onToggle);
+        _inst = new HiddenButtonsForm(items, hidden, onToggle, isGroupAllHidden, isGroupNoneHidden);
         _inst.Show();
     }
 }

@@ -7,7 +7,7 @@
     <tabs>
       <tab id="tabCustomToolbar2" label="自定义工具栏2" insertAfterMso="TabAddIns">
 
-        <group id="grpCommon" label="常用">
+        <group id="grpCommon" label="常用" getVisible="IsGroupVisible">
           <button id="cmdFileNew" label="新建" getVisible="IsCmdVisible" onAction="OnMso" tag="FileNew"/>
           <button id="cmdFileOpen" label="打开" getVisible="IsCmdVisible" onAction="OnMso" tag="FileOpen"/>
           <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" getVisible="IsCmdVisible" onAction="OnMso" tag="FileSave"/>
@@ -76,7 +76,7 @@
         </group>
 
 
-        <group id="grpFmt" label="格式">
+        <group id="grpFmt" label="格式" getVisible="IsGroupVisible">
           <!-- 这 9 个开关按钮是**自定义**控件（不是 idMso 引用）：
                idMso 的 toggleButton 在"无图标"模式下宿主连文字都不画（12px 空白条），
                size="large" 又会把图标带回来，getImage 透明图也不认。

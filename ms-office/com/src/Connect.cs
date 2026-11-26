@@ -1613,6 +1613,36 @@ namespace CustomToolbar2
             return !_hiddenCmds.Contains(control.Id);
         }
 
+        // 组 → 成员映射（用于「隐藏整组」判断）
+        internal static readonly Dictionary<string, string[]> GroupMembers = new Dictionary<string, string[]>
+        {
+            { "grpCommon", new[] { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" } },
+            { "grpFmt", new[] { "fontBox", "sizeBox", "cmdFontDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "cmdLineSpacing", "cmdBordersShading", "cmdParagraphDialog" } },
+        };
+
+        // 组级可见性：组内成员全部被隐藏时整组消失
+        public bool IsGroupVisible(Office.IRibbonControl control)
+        {
+            string[] members;
+            if (!GroupMembers.TryGetValue(control.Id, out members)) { return true; }
+            foreach (var m in members) { if (!_hiddenCmds.Contains(m)) { return true; } }
+            return false;
+        }
+
+        // 判断某组是否已全部隐藏（对话框刷新组复选框状态用）
+        internal static bool IsGroupAllHidden(string groupId)
+        {
+            foreach (var m in GroupMembers[groupId]) { if (!_hiddenCmds.Contains(m)) { return false; } }
+            return true;
+        }
+
+        // 判断某组是否一个都没隐藏
+        internal static bool IsGroupNoneHidden(string groupId)
+        {
+            foreach (var m in GroupMembers[groupId]) { if (_hiddenCmds.Contains(m)) { return false; } }
+            return true;
+        }
+
         // 「隐藏按钮…」对话框：列出除符号栏/设置组外的所有按钮，勾选=隐藏，即时生效
         public void OnHideButtons(Office.IRibbonControl control)
         {
@@ -1655,7 +1685,7 @@ namespace CustomToolbar2
                 {
                     SetCmdHidden(id, hide);
                     try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }   // 全部刷新，即时生效
-                });
+                }, IsGroupAllHidden, IsGroupNoneHidden);
             }
             catch (Exception ex) { Log("OnHideButtons failed: " + ex.Message); }
         }
