@@ -896,23 +896,23 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         TopMost = true;
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(800, 280);               // 每组占两列（常用 7+7、格式 8+7）
+        ClientSize = new System.Drawing.Size(740, 280);               // 每组占两列（列宽收窄）
 
         var listCommon = new System.Windows.Forms.CheckedListBox
         {
             CheckOnClick = true,
             Dock = System.Windows.Forms.DockStyle.Fill,
-            MultiColumn = true, ColumnWidth = 190,                    // 常用占两列
+            MultiColumn = true, ColumnWidth = 150,                    // 常用占两列
             IntegralHeight = false,
         };
         var listFmt = new System.Windows.Forms.CheckedListBox
         {
             CheckOnClick = true,
             Dock = System.Windows.Forms.DockStyle.Fill,
-            MultiColumn = true, ColumnWidth = 190,                    // 格式占两列
+            MultiColumn = true, ColumnWidth = 150,                    // 格式占两列
             IntegralHeight = false,
         };
-        var split = new System.Windows.Forms.SplitContainer { Dock = System.Windows.Forms.DockStyle.Fill, BorderStyle = System.Windows.Forms.BorderStyle.None, SplitterDistance = 360 };
+        var split = new System.Windows.Forms.SplitContainer { Dock = System.Windows.Forms.DockStyle.Fill, BorderStyle = System.Windows.Forms.BorderStyle.None, SplitterDistance = 310 };
 
         // 分组装配：常用（非格式项）、格式（fmt/字体/行距/边框/段落）——各自独立一列
         _commonIds = new HashSet<string> { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" };
