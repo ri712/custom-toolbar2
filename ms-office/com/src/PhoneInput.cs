@@ -878,13 +878,19 @@ internal class LineSpacingForm : System.Windows.Forms.Form
 // ------------------------------------------------ 「隐藏按钮…」对话框：复选框列表，勾选=隐藏，即时生效
 internal class HiddenButtonsForm : System.Windows.Forms.Form
 {
-    // 分组条目：组标题（带全选/全不选语义）+ 组内按钮
     private class Entry
     {
         public string GroupId;                                  // null = 普通按钮项
         public string Display;
         public string Id;
+        public int Col;                                         // 所在列（0-3）
     }
+
+    private List<Entry> _entries;
+    private System.Windows.Forms.CheckedListBox[] _cols;        // 4 列列表
+    private Action<string, bool> _onToggle;
+    private HashSet<string> _commonIds;
+    private bool _syncing;
 
     public HiddenButtonsForm(System.Collections.Generic.List<KeyValuePair<string, string>> items,
                              HashSet<string> hidden, Action<string, bool> onToggle,
@@ -896,73 +902,62 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         TopMost = true;
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(740, 230);               // 列表高约 195 只装 7 行——格式 8 项自动分两列
+        ClientSize = new System.Drawing.Size(760, 240);            // 4 列布局，无空白
 
-        var listCommon = new System.Windows.Forms.CheckedListBox
-        {
-            CheckOnClick = true,
-            Dock = System.Windows.Forms.DockStyle.Fill,
-            MultiColumn = true, ColumnWidth = 150,                    // 常用占两列
-            IntegralHeight = false,
-            ItemHeight = 28,                                          // 显式行高：列表高 200 只装 7 行，8 项必分两列
-        };
-        var listFmt = new System.Windows.Forms.CheckedListBox
-        {
-            CheckOnClick = true,
-            Dock = System.Windows.Forms.DockStyle.Fill,
-            MultiColumn = true, ColumnWidth = 150,                    // 格式占两列
-            IntegralHeight = false,
-            ItemHeight = 28,
-        };
-        var split = new System.Windows.Forms.SplitContainer { Dock = System.Windows.Forms.DockStyle.Fill, BorderStyle = System.Windows.Forms.BorderStyle.None, SplitterDistance = 310 };
-
-        // 分组装配：常用（非格式项）、格式（fmt/字体/行距/边框/段落）——各自独立一列
         _commonIds = new HashSet<string> { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" };
-        var commonIds = _commonIds;
-        var entries = new List<Entry>();
-        entries.Add(new Entry { GroupId = "grpCommon", Display = "常用（全部）" });
-        foreach (var kv in items) { if (commonIds.Contains(kv.Key)) { entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); } }
-        entries.Add(new Entry { GroupId = "grpFmt", Display = "格式（全部）" });
-        foreach (var kv in items) { if (!commonIds.Contains(kv.Key)) { entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); } }
 
-        for (int i = 0; i < entries.Count; i++)
+        // 显式 4 列：常用标题+7 | 常用 7 | 格式标题+8 | 格式 7（无空白）
+        var common = new List<KeyValuePair<string, string>>();
+        var fmt = new List<KeyValuePair<string, string>>();
+        foreach (var kv in items) { if (_commonIds.Contains(kv.Key)) { common.Add(kv); } else { fmt.Add(kv); } }
+
+        var table = new System.Windows.Forms.TableLayoutPanel
         {
-            bool check;
-            var en = entries[i];
-            if (en.GroupId != null) { check = isGroupAllHidden(en.GroupId); }
-            else { check = hidden.Contains(en.Id); }
-            // 常用组及其成员进左列，格式组及其成员进右列
-            var target = (en.GroupId == "grpCommon" || (en.GroupId == null && commonIds.Contains(en.Id))) ? listCommon : listFmt;
-            target.Items.Add(en.Display, check);
-        }
+            Dock = System.Windows.Forms.DockStyle.Fill,
+            ColumnCount = 4,
+            RowCount = 1,
+            Margin = new System.Windows.Forms.Padding(0),
+        };
+        for (int c = 0; c < 4; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 25F)); }
+        table.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
 
-        _entries = entries;
+        _cols = new System.Windows.Forms.CheckedListBox[4];
+        _entries = new List<Entry>();
+        // 列 0：常用标题 + 前 7；列 1：后 7；列 2：格式标题 + 前 8；列 3：后 7
+        AddColumn(table, 0, "常用（全部）", "grpCommon", common, 0, 7, hidden, isGroupAllHidden);
+        AddColumn(table, 1, "", null, common, 7, common.Count, hidden, isGroupAllHidden);
+        AddColumn(table, 2, "格式（全部）", "grpFmt", fmt, 0, 8, hidden, isGroupAllHidden);
+        AddColumn(table, 3, "", null, fmt, 8, fmt.Count, hidden, isGroupAllHidden);
+
         _onToggle = onToggle;
-        _allHidden = isGroupAllHidden;
-        _noneHidden = isGroupNoneHidden;
-        _listCommon = listCommon;
-        _listFmt = listFmt;
-        listCommon.ItemCheck += OnItemCheck;
-        listFmt.ItemCheck += OnItemCheck;
-        split.Panel1.Controls.Add(listCommon);
-        split.Panel2.Controls.Add(listFmt);
-        Controls.Add(split);
+        foreach (var box in _cols) { box.ItemCheck += OnItemCheck; }
+        Controls.Add(table);
     }
 
-    private List<Entry> _entries;
-    private System.Windows.Forms.CheckedListBox _listCommon;
-    private System.Windows.Forms.CheckedListBox _listFmt;
-
-    // 找到条目所在的列表（组条目按 GroupId，普通条目按 Id 是否在常用清单）
-    private System.Windows.Forms.CheckedListBox ListOf(Entry en)
+    private void AddColumn(System.Windows.Forms.TableLayoutPanel table, int col, string groupTitle,
+                           string groupId, List<KeyValuePair<string, string>> src, int from, int to,
+                           HashSet<string> hidden, Func<string, bool> isGroupAllHidden)
     {
-        return (en.GroupId == "grpCommon" || (en.GroupId == null && en.Id != null && _commonIds.Contains(en.Id))) ? _listCommon : _listFmt;
+        var box = new System.Windows.Forms.CheckedListBox
+        {
+            CheckOnClick = true,
+            Dock = System.Windows.Forms.DockStyle.Fill,
+            BorderStyle = System.Windows.Forms.BorderStyle.None,
+            Margin = new System.Windows.Forms.Padding(0),
+        };
+        if (groupTitle != null)
+        {
+            _entries.Add(new Entry { GroupId = groupId, Display = groupTitle, Col = col });
+            box.Items.Add(groupTitle, isGroupAllHidden(groupId));
+        }
+        for (int i = from; i < to && i < src.Count; i++)
+        {
+            _entries.Add(new Entry { Display = "    " + src[i].Value, Id = src[i].Key, Col = col });
+            box.Items.Add("    " + src[i].Value, hidden.Contains(src[i].Key));
+        }
+        _cols[col] = box;
+        table.Controls.Add(box, col, 0);
     }
-    private Action<string, bool> _onToggle;
-    private Func<string, bool> _allHidden;
-    private Func<string, bool> _noneHidden;
-    private HashSet<string> _commonIds;
-    private bool _syncing;                                              // 程序内联锁，防递归
 
     private void OnItemCheck(object sender, System.Windows.Forms.ItemCheckEventArgs e)
     {
@@ -970,52 +965,70 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         _syncing = true;
         try
         {
-            var en = _entries[e.Index];
+            var box = (System.Windows.Forms.CheckedListBox)sender;
+            int col = System.Array.IndexOf(_cols, box);
+            // 找到本列在 _entries 里的条目
+            var colEntries = new List<int>();
+            for (int i = 0; i < _entries.Count; i++) { if (_entries[i].Col == col) { colEntries.Add(i); } }
+            var en = _entries[colEntries[e.Index]];
             bool nowChecked = (e.NewValue == System.Windows.Forms.CheckState.Checked);
             if (en.GroupId != null)
             {
-                // 组标题：勾选 = 隐藏整组；取消 = 整组恢复
-                var members = GetGroupMemberIndexes(e.Index);
-                var box = ListOf(en);
-                foreach (int mi in members)
+                // 组标题：整组切换（跨列成员）
+                foreach (var m in _entries)
                 {
-                    bool target = nowChecked;
-                    bool cur = box.GetItemChecked(mi);
-                    if (cur != target) { box.SetItemChecked(mi, target); }
-                    _onToggle(_entries[mi].Id, target);
+                    if (m.GroupId == null && IsMemberOf(m.Id, en.GroupId))
+                    {
+                        var mbox = _cols[m.Col];
+                        int mi = _entries.IndexOf(m) - EntriesBeforeColumn(m.Col);
+                        bool cur = mbox.GetItemChecked(mi);
+                        if (cur != nowChecked) { mbox.SetItemChecked(mi, nowChecked); }
+                        _onToggle(m.Id, nowChecked);
+                    }
                 }
             }
             else
             {
                 _onToggle(en.Id, nowChecked);
-                RefreshGroupState(e.Index);
+                RefreshGroupState(en);
             }
         }
         finally { _syncing = false; }
     }
 
-    private System.Collections.Generic.List<int> GetGroupMemberIndexes(int groupIndex)
+    private bool IsMemberOf(string id, string groupId)
     {
-        var r = new System.Collections.Generic.List<int>();
-        var box = ListOf(_entries[groupIndex]);
-        for (int i = groupIndex + 1; i < _entries.Count && _entries[i].GroupId == null && ListOf(_entries[i]) == box; i++) { r.Add(i); }
-        return r;
+        if (groupId == "grpCommon") { return _commonIds.Contains(id); }
+        return !_commonIds.Contains(id);
     }
 
-    // 单项勾选后刷新所属组的复选框三态（全勾/全不勾/部分）
-    private void RefreshGroupState(int itemIndex)
+    private int EntriesBeforeColumn(int col)
     {
-        int gi = -1;
-        for (int i = itemIndex; i >= 0; i--) { if (_entries[i].GroupId != null) { gi = i; break; } }
-        if (gi < 0) { return; }
-        var members = GetGroupMemberIndexes(gi);
-        var box = ListOf(_entries[gi]);
-        int checkedCount = 0;
-        foreach (int mi in members) { if (box.GetItemChecked(mi)) { checkedCount++; } }
-        var state = (checkedCount == 0) ? System.Windows.Forms.CheckState.Unchecked
-                  : (checkedCount == members.Count) ? System.Windows.Forms.CheckState.Checked
+        int n = 0;
+        foreach (var e in _entries) { if (e.Col < col) { n++; } }
+        return n;
+    }
+
+    private void RefreshGroupState(Entry item)
+    {
+        string gid = _commonIds.Contains(item.Id) ? "grpCommon" : "grpFmt";
+        int titleCol = (gid == "grpCommon") ? 0 : 2;
+        var box = _cols[titleCol];
+        int count = 0, total = 0;
+        foreach (var m in _entries)
+        {
+            if (m.GroupId == null && IsMemberOf(m.Id, gid))
+            {
+                total++;
+                var mbox = _cols[m.Col];
+                int mi = _entries.IndexOf(m) - EntriesBeforeColumn(m.Col);
+                if (mbox.GetItemChecked(mi)) { count++; }
+            }
+        }
+        var state = (count == 0) ? System.Windows.Forms.CheckState.Unchecked
+                  : (count == total) ? System.Windows.Forms.CheckState.Checked
                   : System.Windows.Forms.CheckState.Indeterminate;
-        box.SetItemCheckState(gi, state);
+        box.SetItemCheckState(0, state);
     }
 }
 
