@@ -884,14 +884,17 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         Text = "隐藏按钮";
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
         MaximizeBox = false; MinimizeBox = false;
+        TopMost = true;                                            // 勾选刷新后不落到 Word 后面
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(240, items.Count * 26 + 30);
+        ClientSize = new System.Drawing.Size(540, 200);            // 3 列布局：每列 6 个
 
         var list = new System.Windows.Forms.CheckedListBox
         {
             CheckOnClick = true,                                   // 单击即勾选，即时生效
             Dock = System.Windows.Forms.DockStyle.Fill,
+            MultiColumn = true,                                    // 横向分列：高 6 行 → 自动 3 列
+            ColumnWidth = 170,
         };
         foreach (var kv in items)
         {
