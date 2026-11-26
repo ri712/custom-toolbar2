@@ -904,6 +904,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             Dock = System.Windows.Forms.DockStyle.Fill,
             MultiColumn = true, ColumnWidth = 150,                    // 常用占两列
             IntegralHeight = false,
+            ItemHeight = 28,                                          // 显式行高：列表高 200 只装 7 行，8 项必分两列
         };
         var listFmt = new System.Windows.Forms.CheckedListBox
         {
@@ -911,6 +912,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             Dock = System.Windows.Forms.DockStyle.Fill,
             MultiColumn = true, ColumnWidth = 150,                    // 格式占两列
             IntegralHeight = false,
+            ItemHeight = 28,
         };
         var split = new System.Windows.Forms.SplitContainer { Dock = System.Windows.Forms.DockStyle.Fill, BorderStyle = System.Windows.Forms.BorderStyle.None, SplitterDistance = 310 };
 
