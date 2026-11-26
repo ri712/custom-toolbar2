@@ -108,7 +108,7 @@
         <group id="grpColor" label="颜色">
           <!-- 取色器只能用 <control> 引用：<control> 会忽略 showImage（强制自带色块图标），
                而 <button idMso="FontColorPicker"> 会被 Word 拒绝、整组消失。 -->
-          <control idMso="FontColorPicker"/>
+          <button id="cmdFontColor" label="字体颜色" getVisible="IsCmdVisible" onAction="OnMso" tag="FontColorPicker"/>
           <button id="cmdHighlightColor" label="突出显示颜色" getVisible="IsCmdVisible" onAction="OnMso" tag="TextHighlightColorPicker"/>
         </group>
 
