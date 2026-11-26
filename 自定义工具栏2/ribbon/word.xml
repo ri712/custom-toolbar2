@@ -101,8 +101,8 @@
           <toggleButton id="fmtSuper"     label="上标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
           <toggleButton id="fmtSub"       label="下标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
           <toggleButton id="cmdLineSpacing" label="调整行距" getPressed="GetLineSpacingPressed" onAction="OnLineSpacing"/>
-          <button id="cmdParagraphDialog" label="段落设置" onAction="OnMso" tag="ParagraphDialog"/>
           <button id="cmdBordersShading" label="边框和底纹" onAction="OnBordersShading"/>
+          <button id="cmdParagraphDialog" label="段落设置" onAction="OnMso" tag="ParagraphDialog"/>
         </group>
 
         <group id="grpColor" label="颜色">
