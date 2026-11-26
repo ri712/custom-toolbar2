@@ -84,22 +84,22 @@
                按下态由 modFmtState.OnFmtToggle 用 ExecuteMso 转发原生命令后 Invalidate，
                光标移动时由宿主选区事件（clsXxxEvents）刷新。 -->
           <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
-          <dropDown id="fontBox" getLabel="GetFontLabel" label="字体" sizeString="微软雅黑"
+          <dropDown id="fontBox" getVisible="IsCmdVisible" getLabel="GetFontLabel" label="字体" sizeString="微软雅黑"
                     getItemCount="GetFontCount" getItemID="GetFontItemID" getItemLabel="GetFontItemLabel"
                     getSelectedItemIndex="GetFontSelectedIndex" onAction="OnPickFontFromList"/>
-          <dropDown id="sizeBox" getLabel="GetSizeLabel" label="字号" sizeString="小六00"
+          <dropDown id="sizeBox" getVisible="IsCmdVisible" getLabel="GetSizeLabel" label="字号" sizeString="小六00"
                     getItemCount="GetSizeCount" getItemID="GetSizeItemID" getItemLabel="GetSizeItemLabel"
                     getSelectedItemIndex="GetSizeSelectedIndex" onAction="OnPickSizeFromList"/>
           <button id="cmdFontDialog" label="字体设置" getVisible="IsCmdVisible" onAction="OnMso" tag="FontDialog"/>
-          <toggleButton id="fmtBold"      label="加粗"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
-          <toggleButton id="fmtItalic"    label="倾斜"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
-          <toggleButton id="fmtUnderline" label="下划线"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Underline"/>
-          <toggleButton id="fmtAlignLeft" label="左对齐"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignLeft"/>
-          <toggleButton id="fmtAlignCenter" label="居中"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignCenter"/>
-          <toggleButton id="fmtAlignRight" label="右对齐"  getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignRight"/>
-          <toggleButton id="fmtAlignJustify" label="两端对齐" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignJustify"/>
-          <toggleButton id="fmtSuper"     label="上标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
-          <toggleButton id="fmtSub"       label="下标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
+          <toggleButton id="fmtBold"      label="加粗"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
+          <toggleButton id="fmtItalic"    label="倾斜"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
+          <toggleButton id="fmtUnderline" label="下划线"   getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Underline"/>
+          <toggleButton id="fmtAlignLeft" label="左对齐"   getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignLeft"/>
+          <toggleButton id="fmtAlignCenter" label="居中"   getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignCenter"/>
+          <toggleButton id="fmtAlignRight" label="右对齐"  getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignRight"/>
+          <toggleButton id="fmtAlignJustify" label="两端对齐" getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignJustify"/>
+          <toggleButton id="fmtSuper"     label="上标"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
+          <toggleButton id="fmtSub"       label="下标"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
           <toggleButton id="cmdLineSpacing" label="调整行距" getPressed="GetLineSpacingPressed" getVisible="IsCmdVisible" onAction="OnLineSpacing"/>
           <button id="cmdBordersShading" label="边框和底纹" getVisible="IsCmdVisible" onAction="OnBordersShading"/>
           <button id="cmdParagraphDialog" label="段落设置" getVisible="IsCmdVisible" onAction="OnMso" tag="ParagraphDialog"/>

@@ -1639,6 +1639,17 @@ namespace CustomToolbar2
                     new KeyValuePair<string, string>("cmdLineSpacing", "调整行距"),
                     new KeyValuePair<string, string>("cmdBordersShading", "边框和底纹"),
                     new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
+                    new KeyValuePair<string, string>("fontBox", "字体框"),
+                    new KeyValuePair<string, string>("sizeBox", "字号框"),
+                    new KeyValuePair<string, string>("fmtBold", "加粗"),
+                    new KeyValuePair<string, string>("fmtItalic", "倾斜"),
+                    new KeyValuePair<string, string>("fmtUnderline", "下划线"),
+                    new KeyValuePair<string, string>("fmtAlignLeft", "左对齐"),
+                    new KeyValuePair<string, string>("fmtAlignCenter", "居中"),
+                    new KeyValuePair<string, string>("fmtAlignRight", "右对齐"),
+                    new KeyValuePair<string, string>("fmtAlignJustify", "两端对齐"),
+                    new KeyValuePair<string, string>("fmtSuper", "上标"),
+                    new KeyValuePair<string, string>("fmtSub", "下标"),
                 };
                 HiddenButtonsDialogHost.Show(list, _hiddenCmds, (id, hide) =>
                 {
