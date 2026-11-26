@@ -945,7 +945,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             BorderStyle = System.Windows.Forms.BorderStyle.None,
             Margin = new System.Windows.Forms.Padding(0),
         };
-        if (groupTitle != null)
+        if (!string.IsNullOrEmpty(groupId))                     // 判 groupId 而非 groupTitle（"" 非 null 曾放行 null 查字典）
         {
             _entries.Add(new Entry { GroupId = groupId, Display = groupTitle, Col = col });
             box.Items.Add(groupTitle, isGroupAllHidden(groupId));
