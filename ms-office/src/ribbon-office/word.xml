@@ -30,8 +30,7 @@
                宿主自己的命令负责，自己写按钮反而做不出"双击保持"。
                注意：必须用 <control> 引用 —— FormatPainter 在宿主里是 toggleButton，
                写成 <button idMso> 会被静默丢弃（实测整列少一格，无任何报错）。 -->
-          <button id="cmdFormatPainter" label="格式刷" getLabel="GetFormatPainterLabel"
-                    getVisible="IsCmdVisible" onAction="OnFormatPainter" tag="FormatPainter"/>
+          <button id="cmdFormatPainter" label="格式刷" getVisible="IsCmdVisible" onAction="OnFormatPainter" tag="FormatPainter"/>
           <!-- 撤消/恢复是 splitButton，<button idMso> 会被宿主静默丢弃，
                只能做成自定义按钮，用 ExecuteMso 转发给原生命令（见 OnMso）。
                可用态：getEnabled 只在 InvalidateControl 时才重算，所以宿主侧配了一个
