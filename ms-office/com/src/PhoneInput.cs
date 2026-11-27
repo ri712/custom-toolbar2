@@ -1052,7 +1052,8 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
     private void RefreshGroupState(Entry item)
     {
         string gid = _commonIds.Contains(item.Id) ? "grpCommon" : "grpFmt";
-        int titleCol = (gid == "grpCommon") ? 0 : 2;
+        int titleCol = 0;                                             // 组标题所在列动态查（格式另起列后不在固定列 2）
+        foreach (var e0 in _entries) { if (e0.GroupId == gid) { titleCol = e0.Col; break; } }
         var box = _cols[titleCol];
         int count = 0, total = 0;
         foreach (var m in _entries)
