@@ -902,7 +902,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         TopMost = true;
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(760, 300);            // 4 列布局，窗口加高（用户要求）
+        ClientSize = new System.Drawing.Size(760, 240);            // 4 列布局，每列显示 10 行（ItemHeight 24×10=240 客户区）
 
         _commonIds = new HashSet<string> { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" };
 
