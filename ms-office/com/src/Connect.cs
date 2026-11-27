@@ -1681,11 +1681,13 @@ namespace CustomToolbar2
                     new KeyValuePair<string, string>("cmdBordersShading", "边框和底纹"),
                     new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
                 };
+                System.IntPtr ownerHwnd = System.IntPtr.Zero;
+                try { ownerHwnd = (System.IntPtr)app.ActiveWindow.Hwnd; } catch { }
                 HiddenButtonsDialogHost.Show(list, _hiddenCmds, (id, hide) =>
                 {
                     SetCmdHidden(id, hide);
                     try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }   // 全部刷新，即时生效
-                }, IsGroupAllHidden, IsGroupNoneHidden);
+                }, IsGroupAllHidden, IsGroupNoneHidden, ownerHwnd);
             }
             catch (Exception ex) { Log("OnHideButtons failed: " + ex.Message); }
         }

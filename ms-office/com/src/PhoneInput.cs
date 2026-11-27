@@ -1061,12 +1061,21 @@ internal static partial class PhoneInputExtensions
 internal static class HiddenButtonsDialogHost
 {
     private static HiddenButtonsForm _inst;
+    private class Win32Window : System.Windows.Forms.IWin32Window
+    {
+        private readonly System.IntPtr _h;
+        public Win32Window(System.IntPtr h) { _h = h; }
+        public System.IntPtr Handle { get { return _h; } }
+    }
     public static void Show(System.Collections.Generic.List<KeyValuePair<string, string>> items,
                             System.Collections.Generic.HashSet<string> hidden, Action<string, bool> onToggle,
-                            Func<string, bool> isGroupAllHidden, Func<string, bool> isGroupNoneHidden)
+                            Func<string, bool> isGroupAllHidden, Func<string, bool> isGroupNoneHidden,
+                            System.IntPtr ownerHwnd)
     {
         if (_inst != null && !_inst.IsDisposed) { _inst.Close(); _inst = null; }
         _inst = new HiddenButtonsForm(items, hidden, onToggle, isGroupAllHidden, isGroupNoneHidden);
-        _inst.Show();
+        // 显式 Owner 绑定 Word 主窗：Z 序跟随宿主，不再独立浮在所有窗口前
+        if (ownerHwnd != System.IntPtr.Zero) { _inst.Show(new Win32Window(ownerHwnd)); }
+        else { _inst.Show(); }
     }
 }
