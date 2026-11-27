@@ -941,16 +941,18 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             col++;
         }
         int totalCols = col;
+        // 先定列结构再放控件：TLP 的 ColumnCount/样式必须先于 Controls.Add(x, col, 0)，否则位置被忽略导致空白
         table.ColumnCount = totalCols;
         for (int c = 0; c < totalCols; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F / totalCols)); }
 
         _onToggle = onToggle;
+        for (int c = 0; c < totalCols; c++) { AddColumnBlock(table, c, _entries, hidden, isGroupAllHidden); }
         foreach (var box in _cols) { if (box == null) { continue; } box.ItemCheck += OnItemCheck; }   // 未用满的槽位是 null
         Controls.Add(table);
     }
 
     private void AddColumnBlock(System.Windows.Forms.TableLayoutPanel table, int col, List<Entry> all,
-                                int from, int to, HashSet<string> hidden, Func<string, bool> isGroupAllHidden)
+                                HashSet<string> hidden, Func<string, bool> isGroupAllHidden)
     {
         var box = new System.Windows.Forms.CheckedListBox
         {
@@ -980,10 +982,9 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 System.Drawing.Color.Black,
                 System.Windows.Forms.TextFormatFlags.Left | System.Windows.Forms.TextFormatFlags.VerticalCenter | System.Windows.Forms.TextFormatFlags.EndEllipsis);
         };
-        for (int i = from; i < to && i < all.Count; i++)
+        foreach (var en in all)
         {
-            var en = all[i];
-            en.Col = col;
+            if (en.Col != col) { continue; }            // 只放本列的条目
             bool check = (en.GroupId != null) ? isGroupAllHidden(en.GroupId) : hidden.Contains(en.Id);
             box.Items.Add(en.Display, check);
         }
