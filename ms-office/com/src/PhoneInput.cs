@@ -687,7 +687,7 @@ internal class HintForm : System.Windows.Forms.Form
         Deactivate += (s, e) =>
         {
             Close();                                                 // 点其它地方（失焦）→ 关闭
-            try { CustomToolbar2.Connect.FocusDocAfterHint(); } catch { }   // 焦点回文档（用户要求）
+            try { HintFocusBridge.FocusDocAfterHint(); } catch { }   // 焦点回文档（用户要求）
         };
     }
 }
