@@ -944,6 +944,27 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             Dock = System.Windows.Forms.DockStyle.Fill,
             BorderStyle = System.Windows.Forms.BorderStyle.None,
             Margin = new System.Windows.Forms.Padding(0),
+            DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed,   // 自绘：去掉蓝色选中高亮（用户要求）
+            ItemHeight = 24,
+        };
+        box.DrawItem += (s, e) =>
+        {
+            if (e.Index < 0) { return; }
+            var lb = (System.Windows.Forms.CheckedListBox)s;
+            // 白底（不画系统蓝选框），勾选框用系统视觉样式绘制，文字黑色
+            using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.White))
+            {
+                e.Graphics.FillRectangle(b, e.Bounds);
+            }
+            bool check = lb.GetItemChecked(e.Index);
+            var state = check ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal
+                              : System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal;
+            System.Windows.Forms.CheckBoxRenderer.DrawCheckBox(e.Graphics,
+                new System.Drawing.Point(e.Bounds.X + 1, e.Bounds.Y + (e.Bounds.Height - 13) / 2), state);
+            System.Windows.Forms.TextRenderer.DrawText(e.Graphics, lb.Items[e.Index].ToString(), e.Font,
+                new System.Drawing.Rectangle(e.Bounds.X + 20, e.Bounds.Y, e.Bounds.Width - 20, e.Bounds.Height),
+                System.Drawing.Color.Black,
+                System.Windows.Forms.TextFormatFlags.Left | System.Windows.Forms.TextFormatFlags.VerticalCenter | System.Windows.Forms.TextFormatFlags.EndEllipsis);
         };
         if (!string.IsNullOrEmpty(groupId))                     // 判 groupId 而非 groupTitle（"" 非 null 曾放行 null 查字典）
         {
