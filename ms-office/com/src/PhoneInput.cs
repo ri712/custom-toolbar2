@@ -661,7 +661,7 @@ internal class HintForm : System.Windows.Forms.Form
     {
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
         StartPosition = System.Windows.Forms.FormStartPosition.Manual;
-        TopMost = true;
+        TopMost = false;                                           // 不要总在最前（用户要求）
         ShowInTaskbar = false;
         AutoSize = true;
         AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
