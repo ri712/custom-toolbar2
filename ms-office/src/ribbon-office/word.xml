@@ -46,8 +46,8 @@
                label + getPressed(GetPressedMso) + onAction(ExecuteMso)，纯文字且带按下态。
                注意 idMso 的启用状态由宿主管（光标不在表格里会自动置灰），
                自定义按钮则"常可用"，点击时由 OnFmtToggle 先查 GetEnabledMso。 -->
-          <toggleButton id="tblDraw"   label="绘制表格"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="TableDrawTable"/>
-          <toggleButton id="tblEraser" label="橡皮擦"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="TableEraser"/>
+          <toggleButton id="tblDraw"   label="绘制表格"   getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="TableDrawTable"/>
+          <toggleButton id="tblEraser" label="橡皮擦"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="TableEraser"/>
           <!-- 单元格对齐方式（2026-10-14 应要求加入，同日按要求改成**图标画廊**、
                再去掉按钮自身的图标）：对应 Word 原生「表格工具|表布局」里那个 3×3 的
                对齐按钮组。实测那 9 个是 **9 个独立按钮**（UIA 的 AutomationId 依次是
@@ -59,7 +59,7 @@
                按钮本身只显示文字：靠 showImage="false"（注意 large 尺寸本会忽略它，
                这里生效是因为**根本没给 getImage**）。
                ⚠️ 名称跟随 Word 2016 的原生叫法（中间那格叫「水平居中」，不是 2003 时代的「正中」）。 -->
-          <gallery id="galCellAlign" label="单元格对齐方式"
+          <gallery id="galCellAlign" getVisible="IsCmdVisible" label="单元格对齐方式"
                    size="normal" columns="3" rows="3"
                    showImage="false"
                    getEnabled="GetAlignEnabled"
