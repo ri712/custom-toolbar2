@@ -946,7 +946,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             int w = System.Windows.Forms.TextRenderer.MeasureText(en.Display, Font).Width;
             if (w > maxTextW) { maxTextW = w; }
         }
-        int colW = maxTextW + 60;                                 // 勾选框+缩进+余量
+        int colW = maxTextW + 30;                                 // 勾选框 20+余量 10——列间紧凑（用户反馈 +60 空隙大）
         ClientSize = new System.Drawing.Size(colW * totalCols + 10, 400);   // 列宽按实测最长文字动态定，不再猜
         // 先定列结构再放控件：TLP 的 ColumnCount/样式必须先于 Controls.Add(x, col, 0)，否则位置被忽略导致空白
         table.ColumnCount = totalCols;
