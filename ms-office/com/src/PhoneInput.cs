@@ -916,6 +916,8 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             Margin = new System.Windows.Forms.Padding(0),
         };
         table.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+        // 列宽均分由 Percent 保证；窗口总宽已按实测收紧（colW*cols），内容自然均匀
+        table.Padding = new System.Windows.Forms.Padding(0);
 
         _cols = new System.Windows.Forms.CheckedListBox[6];       // 常用 2 列+格式 2 列，col 会走到 4——开 6 防越界
         _entries = new List<Entry>();
@@ -946,8 +948,9 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             int w = System.Windows.Forms.TextRenderer.MeasureText(en.Display, Font).Width;
             if (w > maxTextW) { maxTextW = w; }
         }
-        int colW = maxTextW + 30;                                 // 勾选框 20+余量 10——列间紧凑（用户反馈 +60 空隙大）
-        ClientSize = new System.Drawing.Size(colW * totalCols + 10, 400);   // 列宽按实测最长文字动态定，不再猜
+        int colW = maxTextW + 30;                                 // 勾选框 20+余量 10
+        // 用户要求 4 列均匀分布：列宽取整窗平均而非按组宽度差异
+        ClientSize = new System.Drawing.Size(colW * totalCols + 10, 400);   // 窗口宽按实测内容
         // 先定列结构再放控件：TLP 的 ColumnCount/样式必须先于 Controls.Add(x, col, 0)，否则位置被忽略导致空白
         table.ColumnCount = totalCols;
         for (int c = 0; c < totalCols; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F / totalCols)); }
