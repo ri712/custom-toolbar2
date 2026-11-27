@@ -945,7 +945,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         for (int c = 0; c < totalCols; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F / totalCols)); }
 
         _onToggle = onToggle;
-        foreach (var box in _cols) { box.ItemCheck += OnItemCheck; }
+        foreach (var box in _cols) { if (box == null) { continue; } box.ItemCheck += OnItemCheck; }   // 未用满的槽位是 null
         Controls.Add(table);
     }
 
