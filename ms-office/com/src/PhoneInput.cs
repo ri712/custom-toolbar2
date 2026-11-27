@@ -919,7 +919,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         };
         table.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
 
-        _cols = new System.Windows.Forms.CheckedListBox[4];
+        _cols = new System.Windows.Forms.CheckedListBox[6];       // 常用 2 列+格式 2 列，col 会走到 4——开 6 防越界
         _entries = new List<Entry>();
         // 每组另起新列（用户要求）：常用占前几列、格式从新列开始；每组内部每列 10 行
         int perCol = 10;
