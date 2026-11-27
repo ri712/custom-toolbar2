@@ -914,29 +914,34 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         var table = new System.Windows.Forms.TableLayoutPanel
         {
             Dock = System.Windows.Forms.DockStyle.Fill,
-            ColumnCount = 4,
+            ColumnCount = 3,
             RowCount = 1,
             Margin = new System.Windows.Forms.Padding(0),
         };
-        for (int c = 0; c < 4; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 25F)); }
+        for (int c = 0; c < 3; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 33.3F)); }
         table.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
 
-        _cols = new System.Windows.Forms.CheckedListBox[4];
+        _cols = new System.Windows.Forms.CheckedListBox[3];
         _entries = new List<Entry>();
-        // 列 0：常用标题 + 前 7；列 1：后 7；列 2：格式标题 + 前 8；列 3：后 7
-        AddColumn(table, 0, "常用（全部）", "grpCommon", common, 0, 7, hidden, isGroupAllHidden);
-        AddColumn(table, 1, "", null, common, 7, common.Count, hidden, isGroupAllHidden);
-        AddColumn(table, 2, "格式（全部）", "grpFmt", fmt, 0, 8, hidden, isGroupAllHidden);
-        AddColumn(table, 3, "", null, fmt, 8, fmt.Count, hidden, isGroupAllHidden);
+        // 先按工具栏顺序装配全部条目（2 组标题 + 29 项 = 31 行），再按每列 10 行切块
+        _entries.Add(new Entry { GroupId = "grpCommon", Display = "常用（全部）", Col = 0 });
+        foreach (var kv in common) { _entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); }
+        _entries.Add(new Entry { GroupId = "grpFmt", Display = "格式（全部）" });
+        foreach (var kv in fmt) { _entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); }
+        int perCol = 10;
+        int cols = (int)Math.Ceiling(_entries.Count / (double)perCol);
+        for (int c = 0; c < cols; c++)
+        {
+            AddColumnBlock(table, c, _entries, c * perCol, Math.Min((c + 1) * perCol, _entries.Count), hidden, isGroupAllHidden);
+        }
 
         _onToggle = onToggle;
         foreach (var box in _cols) { box.ItemCheck += OnItemCheck; }
         Controls.Add(table);
     }
 
-    private void AddColumn(System.Windows.Forms.TableLayoutPanel table, int col, string groupTitle,
-                           string groupId, List<KeyValuePair<string, string>> src, int from, int to,
-                           HashSet<string> hidden, Func<string, bool> isGroupAllHidden)
+    private void AddColumnBlock(System.Windows.Forms.TableLayoutPanel table, int col, List<Entry> all,
+                                int from, int to, HashSet<string> hidden, Func<string, bool> isGroupAllHidden)
     {
         var box = new System.Windows.Forms.CheckedListBox
         {
@@ -966,15 +971,12 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 System.Drawing.Color.Black,
                 System.Windows.Forms.TextFormatFlags.Left | System.Windows.Forms.TextFormatFlags.VerticalCenter | System.Windows.Forms.TextFormatFlags.EndEllipsis);
         };
-        if (!string.IsNullOrEmpty(groupId))                     // 判 groupId 而非 groupTitle（"" 非 null 曾放行 null 查字典）
+        for (int i = from; i < to && i < all.Count; i++)
         {
-            _entries.Add(new Entry { GroupId = groupId, Display = groupTitle, Col = col });
-            box.Items.Add(groupTitle, isGroupAllHidden(groupId));
-        }
-        for (int i = from; i < to && i < src.Count; i++)
-        {
-            _entries.Add(new Entry { Display = "    " + src[i].Value, Id = src[i].Key, Col = col });
-            box.Items.Add("    " + src[i].Value, hidden.Contains(src[i].Key));
+            var en = all[i];
+            en.Col = col;
+            bool check = (en.GroupId != null) ? isGroupAllHidden(en.GroupId) : hidden.Contains(en.Id);
+            box.Items.Add(en.Display, check);
         }
         _cols[col] = box;
         table.Controls.Add(box, col, 0);
