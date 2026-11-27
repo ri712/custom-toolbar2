@@ -684,8 +684,19 @@ internal class HintForm : System.Windows.Forms.Form
         Controls.Add(lbl);
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
         Location = new System.Drawing.Point(p.X + 8, p.Y + 22);     // 按钮点击瞬间的鼠标位置下方
-        Deactivate += (s, e) => Close();                             // 点其它地方（失焦）→ 关闭
+        Deactivate += (s, e) =>
+        {
+            Close();                                                 // 点其它地方（失焦）→ 关闭
+            try { CustomToolbar2.Connect.FocusDocAfterHint(); } catch { }   // 焦点回文档（用户要求）
+        };
     }
+}
+
+// 提示浮条的「焦点回文档」回调（Connect 注入，HintForm 无宿主引用）
+internal static class HintFocusBridge
+{
+    internal static Action FocusDoc;
+    internal static void FocusDocAfterHint() { if (FocusDoc != null) { FocusDoc(); } }
 }
 
 

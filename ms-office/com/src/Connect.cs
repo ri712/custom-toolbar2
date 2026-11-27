@@ -271,6 +271,7 @@ namespace CustomToolbar2
                 if (!mHost.TryGetSelectedAmount(out v))
                 {
                     Log("OnCapitalAmount: 选区里没读到数字");
+                    HintFocusBridge.FocusDoc = () => { try { if (mHost != null) { mHost.FocusDocument(); } } catch { } };
                     new HintForm("请先选中一个数字（或包含数字的文字 / 单元格），再点「大写金额」。").Show();
                     return;
                 }
