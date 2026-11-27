@@ -902,8 +902,6 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         TopMost = false;                                           // 不要总在最前（用户要求，v2.407 只换到别处了）
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
-        ClientSize = new System.Drawing.Size(colW * totalCols + 10, 400);   // 列宽按实测最长文字动态定，不再猜
-
         _commonIds = new HashSet<string> { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" };
 
         // 显式 4 列：常用标题+7 | 常用 7 | 格式标题+8 | 格式 7（无空白）
@@ -949,6 +947,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             if (w > maxTextW) { maxTextW = w; }
         }
         int colW = maxTextW + 60;                                 // 勾选框+缩进+余量
+        ClientSize = new System.Drawing.Size(colW * totalCols + 10, 400);   // 列宽按实测最长文字动态定，不再猜
         // 先定列结构再放控件：TLP 的 ColumnCount/样式必须先于 Controls.Add(x, col, 0)，否则位置被忽略导致空白
         table.ColumnCount = totalCols;
         for (int c = 0; c < totalCols; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F / totalCols)); }
