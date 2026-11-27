@@ -971,7 +971,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             BorderStyle = System.Windows.Forms.BorderStyle.None,
             Margin = new System.Windows.Forms.Padding(0),
             DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed,   // 自绘：去掉蓝色选中高亮（用户要求）
-            SelectionMode = System.Windows.Forms.SelectionMode.None,   // 关掉选中态（v2.405 的自绘没盖住焦点高亮）
+            SelectionMode = System.Windows.Forms.SelectionMode.One,    // None 连勾选都失效（用户反馈）——恢复可选中，蓝高亮由自绘白底覆盖
             ItemHeight = 24,
         };
         box.DrawItem += (s, e) =>
