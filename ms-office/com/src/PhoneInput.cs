@@ -929,7 +929,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         _entries.Add(new Entry { GroupId = "grpFmt", Display = "格式（全部）" });
         foreach (var kv in fmt) { _entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); }
         int perCol = 10;
-        int cols = (int)Math.Ceiling(_entries.Count / (double)perCol);
+        int cols = Math.Min(3, (int)Math.Ceiling(_entries.Count / (double)perCol));   // 31 条目 ceil=4 会越界 _cols[3]，封顶 3 列
         for (int c = 0; c < cols; c++)
         {
             AddColumnBlock(table, c, _entries, c * perCol, Math.Min((c + 1) * perCol, _entries.Count), hidden, isGroupAllHidden);
