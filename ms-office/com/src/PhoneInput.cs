@@ -899,7 +899,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         Text = "隐藏按钮";
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
         MaximizeBox = false; MinimizeBox = false;
-        TopMost = true;
+        TopMost = false;                                           // 不要总在最前（用户要求，v2.407 只换到别处了）
         StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
         ClientSize = new System.Drawing.Size(760, 240);            // 4 列布局，每列显示 10 行（ItemHeight 24×10=240 客户区）
