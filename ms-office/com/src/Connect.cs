@@ -1525,6 +1525,10 @@ namespace CustomToolbar2
                 if (mHost.Kind == HostKind.PowerPoint) { accent = "D24726"; }   // PPT / WPS 演示 → 橙
                 // 点击按钮瞬间的鼠标位置 ≈ 按钮位置 → 弹窗出现在按钮下方
                 PhoneInput.SetAnchor(Cursor.Position);
+                PhoneInput.FocusDocAfterClose = () =>
+                {
+                    try { if (mHost != null) { mHost.FocusDocument(); } } catch { }   // 失焦关闭后焦点回文档（用户要求）
+                };
                 string err = PhoneInput.Start(accent);
                 if (err != null)
                 {

@@ -560,6 +560,7 @@ namespace CustomToolbar2
             }
         }
         internal static void BindForm(PhoneInputForm f) { _form = f; }
+        internal static Action FocusDocAfterClose;                 // 失焦关闭后把焦点还给文档（Connect 注入）
     }
 
     // 二维码弹窗（非模态、无边框、可拖动空白处移动）
@@ -573,6 +574,13 @@ namespace CustomToolbar2
         public PhoneInputForm(string ip, int port, string token, string accent, Bitmap qr, Point anchor)
         {
             Text = "手机扫码输入";
+            // 点击窗口以外的区域后：窗口消失 + 焦点回文档（用户要求，与行距浮窗一致）
+            Deactivate += (s, e) =>
+            {
+                Close();
+                try { CustomToolbar2.Connect.Log("PhoneInputForm deactivated -> close+focus"); } catch { }
+                if (FocusDocAfterClose != null) { FocusDocAfterClose(); }
+            };
             FormBorderStyle = FormBorderStyle.None;          // 无标题栏（用户要求）
             StartPosition = FormStartPosition.Manual;
             ClientSize = new Size(360, 400);
