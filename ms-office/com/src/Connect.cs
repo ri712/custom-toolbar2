@@ -1681,8 +1681,7 @@ namespace CustomToolbar2
                     new KeyValuePair<string, string>("cmdBordersShading", "边框和底纹"),
                     new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
                 };
-                System.IntPtr ownerHwnd = System.IntPtr.Zero;
-                try { ownerHwnd = (System.IntPtr)app.ActiveWindow.Hwnd; } catch { }
+                System.IntPtr ownerHwnd = (mHost != null) ? mHost.GetActiveHwnd() : System.IntPtr.Zero;
                 HiddenButtonsDialogHost.Show(list, _hiddenCmds, (id, hide) =>
                 {
                     SetCmdHidden(id, hide);

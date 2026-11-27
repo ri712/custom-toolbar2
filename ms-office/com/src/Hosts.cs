@@ -44,6 +44,9 @@ namespace CustomToolbar2
         // 打开 Word 的「边框和底纹」对话框（用户要求）
         public virtual void ShowBordersShadingDialog() { }
 
+        // 取宿主活动窗口句柄（对话框 Owner 绑定用）
+        public virtual System.IntPtr GetActiveHwnd() { return System.IntPtr.Zero; }
+
         // 宿主程序路径 —— 用来区分 WPS 与 MS Office（两者 Application.Name 都叫 "Microsoft Excel"）
         public virtual string AppPath
         {
@@ -751,6 +754,11 @@ namespace CustomToolbar2
                 Connect.Log("ShowBordersShadingDialog(word) ok");
             }
             catch (Exception ex) { Connect.Log("ShowBordersShadingDialog(word) failed: " + ex.Message); }
+        }
+
+        public override System.IntPtr GetActiveHwnd()
+        {
+            try { return (System.IntPtr)app.ActiveWindow.Hwnd; } catch { return System.IntPtr.Zero; }
         }
 
         public override bool PhoneTextOp(int pos, int del, string text, out string newValue)
