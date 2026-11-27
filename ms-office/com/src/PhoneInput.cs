@@ -914,26 +914,35 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         var table = new System.Windows.Forms.TableLayoutPanel
         {
             Dock = System.Windows.Forms.DockStyle.Fill,
-            ColumnCount = 3,
             RowCount = 1,
             Margin = new System.Windows.Forms.Padding(0),
         };
-        for (int c = 0; c < 3; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 33.3F)); }
         table.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
 
-        _cols = new System.Windows.Forms.CheckedListBox[3];
+        _cols = new System.Windows.Forms.CheckedListBox[4];
         _entries = new List<Entry>();
-        // 先按工具栏顺序装配全部条目（2 组标题 + 29 项 = 31 行），再按每列 10 行切块
-        _entries.Add(new Entry { GroupId = "grpCommon", Display = "常用（全部）", Col = 0 });
-        foreach (var kv in common) { _entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); }
-        _entries.Add(new Entry { GroupId = "grpFmt", Display = "格式（全部）" });
-        foreach (var kv in fmt) { _entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); }
+        // 每组另起新列（用户要求）：常用占前几列、格式从新列开始；每组内部每列 10 行
         int perCol = 10;
-        int cols = Math.Min(3, (int)Math.Ceiling(_entries.Count / (double)perCol));   // 31 条目 ceil=4 会越界 _cols[3]，封顶 3 列
-        for (int c = 0; c < cols; c++)
+        int col = 0;
+        foreach (var grp in new[] {
+            new { Title = "常用（全部）", Id = "grpCommon", Members = common },
+            new { Title = "格式（全部）", Id = "grpFmt", Members = fmt },
+        })
         {
-            AddColumnBlock(table, c, _entries, c * perCol, Math.Min((c + 1) * perCol, _entries.Count), hidden, isGroupAllHidden);
+            if (col > 0) { col++; }                       // 新组另起一列（上一列留空也要分开）
+            _entries.Add(new Entry { GroupId = grp.Id, Display = grp.Title, Col = col });
+            int inCol = 1;
+            foreach (var kv in grp.Members)
+            {
+                if (inCol >= perCol) { col++; inCol = 0; }  // 本列满 10 行，开新列
+                _entries.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key, Col = col });
+                inCol++;
+            }
+            col++;
         }
+        int totalCols = col;
+        table.ColumnCount = totalCols;
+        for (int c = 0; c < totalCols; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F / totalCols)); }
 
         _onToggle = onToggle;
         foreach (var box in _cols) { box.ItemCheck += OnItemCheck; }
