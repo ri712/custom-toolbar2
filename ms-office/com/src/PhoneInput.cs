@@ -579,7 +579,7 @@ namespace CustomToolbar2
             {
                 Close();
                 try { CustomToolbar2.Connect.Log("PhoneInputForm deactivated -> close+focus"); } catch { }
-                if (FocusDocAfterClose != null) { FocusDocAfterClose(); }
+                if (PhoneInput.FocusDocAfterClose != null) { PhoneInput.FocusDocAfterClose(); }
             };
             FormBorderStyle = FormBorderStyle.None;          // 无标题栏（用户要求）
             StartPosition = FormStartPosition.Manual;
