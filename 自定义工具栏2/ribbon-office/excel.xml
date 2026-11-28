@@ -57,16 +57,16 @@
           <comboBox idMso="Font" getVisible="IsCmdVisible" sizeString="微软雅黑"/>
           <comboBox idMso="FontSize" getVisible="IsCmdVisible" sizeString="小六00"/>
           <button id="cmdFormatCellsDialog" label="单元格格式" getVisible="IsCmdVisible" onAction="OnMso" tag="FormatCellsDialog"/>
-          <toggleButton id="fmtBold"      label="加粗"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
-          <toggleButton id="fmtItalic"    label="倾斜"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
-          <toggleButton id="fmtUnderline" label="下划线"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Underline"/>
-          <toggleButton id="fmtAlignLeft" label="左对齐"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignLeft"/>
-          <toggleButton id="fmtAlignCenter" label="居中"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignCenter"/>
-          <toggleButton id="fmtAlignRight" label="右对齐"  getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignRight"/>
-          <toggleButton id="fmtAlignJustify" label="两端对齐" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignJustify"/>
-          <toggleButton id="fmtSuper"     label="上标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
-          <toggleButton id="fmtSub"       label="下标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
-          <toggleButton id="fmtMerge"     label="合并居中" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="MergeCenter"/>
+          <toggleButton id="fmtBold"      label="加粗"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
+          <toggleButton id="fmtItalic"    label="倾斜"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
+          <toggleButton id="fmtUnderline" label="下划线"   getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Underline"/>
+          <toggleButton id="fmtAlignLeft" label="左对齐"   getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignLeft"/>
+          <toggleButton id="fmtAlignCenter" label="居中"   getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignCenter"/>
+          <toggleButton id="fmtAlignRight" label="右对齐"  getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignRight"/>
+          <toggleButton id="fmtAlignJustify" label="两端对齐" getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="AlignJustify"/>
+          <toggleButton id="fmtSuper"     label="上标"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
+          <toggleButton id="fmtSub"       label="下标"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
+          <toggleButton id="fmtMerge"     label="合并居中" getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="MergeCenter"/>
           <button id="cmdRowHeight" label="行高" getVisible="IsCmdVisible" onAction="OnMso" tag="RowHeight"/>
           <button id="cmdColumnWidth" label="列宽" getVisible="IsCmdVisible" onAction="OnMso" tag="ColumnWidth"/>
           <!-- 边框菜单原在「颜色」组，2026-10-12 起移到「格式」组（用户要求） -->
