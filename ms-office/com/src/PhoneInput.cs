@@ -984,7 +984,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                     Text = en.Display, AutoSize = true,
                     Margin = new System.Windows.Forms.Padding(2, 2, 2, 2),
                     Checked = (en.GroupId == null) ? check : false,   // 组标题初始 false，末尾按成员实际勾选统一重算
-                    ThreeState = (en.GroupId != null && en.GroupId != "grpColor"),   // 组标题三态（颜色组是纯开关，无成员不参与三态）
+                    ThreeState = false,   // 组标题点击时纯两态；半选态只在单项勾选派生时由 RefreshGroupStateByGroup 打开
                 };
                 if (en.GroupId == "grpColor") { cb.Checked = check; }   // 颜色组哨兵：仍按注册表定初始态
                 en.Box = cb;
@@ -1029,10 +1029,9 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 }
                 // 无成员的组（颜色组：原生取色器无成员级回调）也要写哨兵 id，否则整组隐藏不生效
                 _onToggle("__" + en.GroupId, target);
-                bool wasThree = en.Box.ThreeState;               // 保留原三态设置（颜色组是纯开关，不能恢复成三态）
+                // 用户要求：点击组标题只有勾/不勾两态；第三态（半选）只能由勾选单项按钮派生
                 en.Box.ThreeState = false;
                 en.Box.CheckState = target ? System.Windows.Forms.CheckState.Checked : System.Windows.Forms.CheckState.Unchecked;
-                en.Box.ThreeState = wasThree;
             }
             else
             {
@@ -1074,8 +1073,10 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         var state = (count == 0) ? System.Windows.Forms.CheckState.Unchecked
                   : (count == total) ? System.Windows.Forms.CheckState.Checked
                   : System.Windows.Forms.CheckState.Indeterminate;
-        if (title.Box.CheckState != state)
+        if (title.Box.CheckState != state || (state != System.Windows.Forms.CheckState.Indeterminate) != !title.Box.ThreeState)
         {
+            // 半选态需要 ThreeState=true 才能显示；勾/不勾两态则关掉三态
+            title.Box.ThreeState = (state == System.Windows.Forms.CheckState.Indeterminate);
             title.Box.CheckState = state;                      // CheckedChanged 由 _syncing 拦截
         }
     }
