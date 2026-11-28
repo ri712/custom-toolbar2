@@ -138,7 +138,24 @@ namespace CustomToolbar2
         {
             try
             {
-                if (_running) { ActivateForm(); return null; }
+                if (_running)
+                {
+                    // 服务常驻，但每次点按钮换 token → 地址随机变更（用户要求）
+                    _token = Guid.NewGuid().ToString("N").Substring(0, 8);
+                    string ip2 = GetLocalIPv4();
+                    string url2 = "http://" + ip2 + ":" + _port + "/?t=" + _token;
+                    Bitmap qr2;
+                    using (QRCodeGenerator gen = new QRCodeGenerator())
+                    using (QRCodeData data = gen.CreateQrCode(url2, QRCodeGenerator.ECCLevel.M))
+                    {
+                        qr2 = RenderQr(data.ModuleMatrix, 6);
+                    }
+                    PhoneInputForm f2 = _form;
+                    if (f2 != null && !f2.IsDisposed) { f2.RefreshQr(url2, qr2); }
+                    ActivateForm();
+                    Connect.Log("phone token rotated: " + _token + " (service reused)");
+                    return null;
+                }
                 _accent = accent;
                 _token = Guid.NewGuid().ToString("N").Substring(0, 8);   // 随机 token（每次启动变化）
                 string ip = GetLocalIPv4();
@@ -560,6 +577,23 @@ namespace CustomToolbar2
             }
         }
         internal static void BindForm(PhoneInputForm f) { _form = f; }
+
+        // 换 token 时刷新窗口：二维码图片 + 地址文字（都有独立字段/引用）
+        internal void RefreshQr(string url, Bitmap qr)
+        {
+            try
+            {
+                _url = url;
+                if (_urlLabel != null) { _urlLabel.Text = url; }
+                if (_qrBox != null)
+                {
+                    System.Drawing.Image old = _qrBox.Image;
+                    _qrBox.Image = qr;
+                    if (old != null) { old.Dispose(); }
+                }
+            }
+            catch { }
+        }
         internal static Action FocusDocAfterClose;                 // 失焦关闭后把焦点还给文档（Connect 注入）
     }
 
@@ -567,7 +601,8 @@ namespace CustomToolbar2
     internal sealed class PhoneInputForm : Form
     {
         private readonly Label _urlLabel;
-        private readonly string _url;
+        private string _url;                                       // 换 token 时刷新
+        private PictureBox _qrBox;                                 // 换 token 时刷新二维码
         private bool _dragging;
         private Point _dragStart;
 
@@ -607,6 +642,7 @@ namespace CustomToolbar2
             pb.Image = qr;
             pb.SizeMode = PictureBoxSizeMode.Zoom;
             pb.SetBounds(60, 48, 240, 240);
+            _qrBox = pb;
             Controls.Add(pb);
 
             _urlLabel = new Label();
