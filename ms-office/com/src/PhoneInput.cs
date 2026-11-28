@@ -983,13 +983,10 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 {
                     Text = en.Display, AutoSize = true,
                     Margin = new System.Windows.Forms.Padding(2, 2, 2, 2),
-                    Checked = check,
+                    Checked = (en.GroupId == null) ? check : false,   // 组标题初始 false，末尾按成员实际勾选统一重算
                     ThreeState = (en.GroupId != null && en.GroupId != "grpColor"),   // 组标题三态（颜色组是纯开关，无成员不参与三态）
                 };
-                if (en.GroupId != null && !isGroupAllHidden(en.GroupId) && !isGroupNoneHidden(en.GroupId))
-                {
-                    cb.CheckState = System.Windows.Forms.CheckState.Indeterminate;
-                }
+                if (en.GroupId == "grpColor") { cb.Checked = check; }   // 颜色组哨兵：仍按注册表定初始态
                 en.Box = cb;
                 var captured = en;
                 cb.CheckedChanged += (s, e) => OnCheckChanged(captured);
@@ -1002,6 +999,14 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         _onToggle = onToggle;
         Controls.Add(table);
         ClientSize = new System.Drawing.Size(850, 400);            // 列宽 212：195 仍裁「单元格对齐方式」尾字（DPI），再+17
+        // 首次打开：组标题状态从「实际显示的成员勾选」推导——不用全局字典（含三宿主所有 id，会误判半选）
+        _syncing = true;
+        try
+        {
+            RefreshGroupStateByGroup("grpCommon");
+            RefreshGroupStateByGroup("grpFmt");
+        }
+        finally { _syncing = false; }
     }
 
     private void OnCheckChanged(Entry en)
@@ -1047,7 +1052,13 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
     // 单项勾选后刷新所属组标题的三态（全勾/部分/全不勾）
     private void RefreshGroupState(Entry item)
     {
-        string gid = _commonIds.Contains(item.Id) ? "grpCommon" : "grpFmt";
+        RefreshGroupStateByGroup(_commonIds.Contains(item.Id) ? "grpCommon" : "grpFmt");
+    }
+
+    // 从当前对话框实际显示的成员勾选状态，重算组标题三态
+    private void RefreshGroupStateByGroup(string gid)
+    {
+        if (gid == "grpColor") { return; }                     // 颜色组纯开关，不参与三态
         Entry title = null; int count = 0, total = 0;
         foreach (var e0 in _entries)
         {
@@ -1055,10 +1066,10 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             else if (e0.GroupId == null && IsMemberOf(e0.Id, gid))
             {
                 total++;
-                if (e0.Box.Checked) { count++; }
+                if (e0.Box != null && e0.Box.Checked) { count++; }
             }
         }
-        if (title == null || title.Box == null || gid == "grpColor") { return; }   // 颜色组纯开关，不参与三态刷新
+        if (title == null || title.Box == null || total == 0) { return; }
         var state = (count == 0) ? System.Windows.Forms.CheckState.Unchecked
                   : (count == total) ? System.Windows.Forms.CheckState.Checked
                   : System.Windows.Forms.CheckState.Indeterminate;
