@@ -47,6 +47,20 @@ namespace CustomToolbar2
         // 取宿主活动窗口句柄（对话框 Owner 绑定用）
         public virtual System.IntPtr GetActiveHwnd() { return System.IntPtr.Zero; }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(System.IntPtr hWnd);
+
+        // 用 Win32 把宿主主窗口拉到前台（ActiveWindow.Activate 只切内部窗口，拉不回整个应用）
+        protected static void BringHostToFront()
+        {
+            try
+            {
+                System.IntPtr h = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+                if (h != System.IntPtr.Zero) { SetForegroundWindow(h); }
+            }
+            catch { }
+        }
+
         // 宿主程序路径 —— 用来区分 WPS 与 MS Office（两者 Application.Name 都叫 "Microsoft Excel"）
         public virtual string AppPath
         {
@@ -123,7 +137,7 @@ namespace CustomToolbar2
 
         public override void FocusDocument()
         {
-            try { app.ActiveWindow.Activate(); Connect.Log("FocusDocument(excel) ok"); }
+            try { app.ActiveWindow.Activate(); BringHostToFront(); Connect.Log("FocusDocument(excel) ok"); }
             catch (Exception ex) { Connect.Log("FocusDocument(excel) failed: " + ex.Message); }
         }
         internal Excel.Application App { get { return app; } }   // 手机换格检测用
@@ -962,7 +976,7 @@ namespace CustomToolbar2
 
         public override void FocusDocument()
         {
-            try { app.ActiveWindow.Activate(); Connect.Log("FocusDocument(ppt) ok"); }
+            try { app.ActiveWindow.Activate(); BringHostToFront(); Connect.Log("FocusDocument(ppt) ok"); }
             catch (Exception ex) { Connect.Log("FocusDocument(ppt) failed: " + ex.Message); }
         }
         internal Ppt.Application App { get { return app; } }   // 手机选区探测用
