@@ -1623,9 +1623,11 @@ namespace CustomToolbar2
         {
             { "grpCommon", new[] { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput",
                                    "cmdFilePrintPreview", "cmdPageSetup", "cmdViewPageBreak", "cmdInsRowBelow", "cmdInsColRight",
-                                   "mnuInsertRC" } },
+                                   "mnuInsertRC",
+                                   "cmdCustomSlideSize" } },
             { "grpFmt", new[] { "fontBox", "sizeBox", "cmdFontDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "cmdLineSpacing", "cmdBordersShading", "cmdParagraphDialog",
-                                   "cmdFormatCellsDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "fmtMerge", "cmdRowHeight", "cmdColumnWidth", "mnuBorder", "fontBox", "sizeBox", "Font", "FontSize" } },
+                                   "cmdFormatCellsDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "fmtMerge", "cmdRowHeight", "cmdColumnWidth", "mnuBorder", "fontBox", "sizeBox", "Font", "FontSize",
+                                   "cmdFontDialog", "cmdParagraphDialog" } },
         };
 
         // 组级可见性：组内成员全部被隐藏时整组消失
@@ -1657,7 +1659,7 @@ namespace CustomToolbar2
             try
             {
                 LoadHiddenCmds();
-                var list = (mHost != null && mHost.Kind == HostKind.Excel) ? BuildExcelList() : BuildWordList();
+                var list = BuildHostList();
                 System.IntPtr ownerHwnd = (mHost != null) ? mHost.GetActiveHwnd() : System.IntPtr.Zero;
                 HiddenButtonsDialogHost.Show(list, _hiddenCmds, (id, hide) =>
                 {
@@ -1666,6 +1668,17 @@ namespace CustomToolbar2
                 }, IsGroupAllHidden, IsGroupNoneHidden, ownerHwnd);
             }
             catch (Exception ex) { Log("OnHideButtons failed: " + ex.Message); }
+        }
+
+        private List<KeyValuePair<string, string>> BuildHostList()
+        {
+            if (mHost == null) { return BuildWordList(); }
+            switch (mHost.Kind)
+            {
+                case HostKind.Excel: return BuildExcelList();
+                case HostKind.PowerPoint: return BuildPptList();
+                default: return BuildWordList();
+            }
         }
 
         private List<KeyValuePair<string, string>> BuildWordList()
@@ -1705,6 +1718,41 @@ namespace CustomToolbar2
                     new KeyValuePair<string, string>("cmdBordersShading", "边框和底纹"),
                     new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
                 };
+            return list;
+        }
+
+        private List<KeyValuePair<string, string>> BuildPptList()
+        {
+            var list = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("cmdFileNew", "新建"),
+                new KeyValuePair<string, string>("cmdFileOpen", "打开"),
+                new KeyValuePair<string, string>("cmdFileSave", "保存"),
+                new KeyValuePair<string, string>("cmdFilePrintPreview", "打印/预览"),
+                new KeyValuePair<string, string>("cmdCustomSlideSize", "幻灯片大小"),
+                new KeyValuePair<string, string>("cmdCut", "剪切"),
+                new KeyValuePair<string, string>("cmdCopy", "复制"),
+                new KeyValuePair<string, string>("cmdPaste", "粘贴"),
+                new KeyValuePair<string, string>("cmdFormatPainter", "格式刷"),
+                new KeyValuePair<string, string>("cmdUndo", "撤消"),
+                new KeyValuePair<string, string>("cmdRedo", "恢复"),
+                new KeyValuePair<string, string>("cmdSelectAll", "全选"),
+                new KeyValuePair<string, string>("cmdCapital", "大写金额"),
+                new KeyValuePair<string, string>("cmdPhoneInput", "手机扫码输入"),
+                new KeyValuePair<string, string>("cmdFontDialog", "字体设置"),
+                new KeyValuePair<string, string>("fontBox", "字体"),
+                new KeyValuePair<string, string>("sizeBox", "字号"),
+                new KeyValuePair<string, string>("fmtBold", "加粗"),
+                new KeyValuePair<string, string>("fmtItalic", "倾斜"),
+                new KeyValuePair<string, string>("fmtUnderline", "下划线"),
+                new KeyValuePair<string, string>("fmtAlignLeft", "左对齐"),
+                new KeyValuePair<string, string>("fmtAlignCenter", "居中"),
+                new KeyValuePair<string, string>("fmtAlignRight", "右对齐"),
+                new KeyValuePair<string, string>("fmtAlignJustify", "两端对齐"),
+                new KeyValuePair<string, string>("fmtSuper", "上标"),
+                new KeyValuePair<string, string>("fmtSub", "下标"),
+                new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
+            };
             return list;
         }
 
