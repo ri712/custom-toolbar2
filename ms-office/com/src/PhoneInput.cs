@@ -686,8 +686,9 @@ internal class HintForm : System.Windows.Forms.Form
         Location = new System.Drawing.Point(p.X + 8, p.Y + 22);     // 按钮点击瞬间的鼠标位置下方
         Deactivate += (s, e) =>
         {
-            Close();                                                 // 点其它地方（失焦）→ 关闭
+            // 先焦点回文档再关闭：Close() 后焦点会被系统重新分配，先激活才有效
             try { HintFocusBridge.FocusDocAfterHint(); } catch { }   // 焦点回文档（用户要求）
+            Close();                                                 // 点其它地方（失焦）→ 关闭
         };
     }
 }

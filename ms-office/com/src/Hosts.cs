@@ -49,14 +49,31 @@ namespace CustomToolbar2
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(System.IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern System.IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, System.IntPtr processId);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, System.UIntPtr dwExtraInfo);
 
-        // 用 Win32 把宿主主窗口拉到前台（ActiveWindow.Activate 只切内部窗口，拉不回整个应用）
+        // 强激活宿主窗口：绕过 Windows 前台锁定（SetForegroundWindow 只允许前台进程调用）
         protected static void BringHostToFront()
         {
             try
             {
                 System.IntPtr h = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
-                if (h != System.IntPtr.Zero) { SetForegroundWindow(h); }
+                if (h == System.IntPtr.Zero) { return; }
+                uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), System.IntPtr.Zero);
+                uint curThread = GetCurrentThreadId();
+                bool attached = (fgThread != 0 && fgThread != curThread) && AttachThreadInput(curThread, fgThread, true);
+                keybd_event(0x12, 0, 0, System.UIntPtr.Zero);          // Alt down（解锁前台锁定）
+                SetForegroundWindow(h);
+                keybd_event(0x12, 0, 2, System.UIntPtr.Zero);          // Alt up
+                if (attached) { AttachThreadInput(curThread, fgThread, false); }
             }
             catch { }
         }
