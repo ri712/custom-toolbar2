@@ -578,22 +578,6 @@ namespace CustomToolbar2
         }
         internal static void BindForm(PhoneInputForm f) { _form = f; }
 
-        // 换 token 时刷新窗口：二维码图片 + 地址文字（都有独立字段/引用）
-        internal void RefreshQr(string url, Bitmap qr)
-        {
-            try
-            {
-                _url = url;
-                if (_urlLabel != null) { _urlLabel.Text = url; }
-                if (_qrBox != null)
-                {
-                    System.Drawing.Image old = _qrBox.Image;
-                    _qrBox.Image = qr;
-                    if (old != null) { old.Dispose(); }
-                }
-            }
-            catch { }
-        }
         internal static Action FocusDocAfterClose;                 // 失焦关闭后把焦点还给文档（Connect 注入）
     }
 
@@ -694,8 +678,27 @@ namespace CustomToolbar2
             // ⚠️ 失焦关闭窗口时**不能停服务**（v2.435 引入回归）：
             //    用户扫开网页后窗口失焦自动关闭 → 若这里 Stop()，网页就再也提交不了文字
             //    （症状：能扫码、能开网页，就是同步不进表格）。服务由下次 Start() 重启。
+
             // FormClosing 不再 PhoneInput.Stop();
         }
+
+        // 换 token 时刷新：二维码图片 + 地址文字（静态 PhoneInput 通过窗口实例调用）
+        internal void RefreshQr(string url, Bitmap qr)
+        {
+            try
+            {
+                _url = url;
+                if (_urlLabel != null) { _urlLabel.Text = url; }
+                if (_qrBox != null)
+                {
+                    System.Drawing.Image old = _qrBox.Image;
+                    _qrBox.Image = qr;
+                    if (old != null) { old.Dispose(); }
+                }
+            }
+            catch { }
+        }
+
     }
 }
 
