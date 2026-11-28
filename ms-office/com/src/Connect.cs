@@ -1625,7 +1625,7 @@ namespace CustomToolbar2
                                    "cmdFilePrintPreview", "cmdPageSetup", "cmdViewPageBreak", "cmdInsRowBelow", "cmdInsColRight",
                                    "mnuInsertRC" } },
             { "grpFmt", new[] { "fontBox", "sizeBox", "cmdFontDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "cmdLineSpacing", "cmdBordersShading", "cmdParagraphDialog",
-                                   "cmdFormatCellsDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "fmtMerge", "cmdRowHeight", "cmdColumnWidth", "mnuBorder", "fontBox", "sizeBox" } },
+                                   "cmdFormatCellsDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "fmtMerge", "cmdRowHeight", "cmdColumnWidth", "mnuBorder", "fontBox", "sizeBox", "Font", "FontSize" } },
         };
 
         // 组级可见性：组内成员全部被隐藏时整组消失
@@ -1710,6 +1710,9 @@ namespace CustomToolbar2
 
         private List<KeyValuePair<string, string>> BuildExcelList()
         {
+            bool office = (mHost != null && mHost.Kind == HostKind.Excel && !IsWpsHost());
+            string fontId = office ? "Font" : "fontBox";           // Office 用原生 comboBox idMso，WPS 用自定义 dropDown
+            string sizeId = office ? "FontSize" : "sizeBox";
             var list = new List<KeyValuePair<string, string>>
             {
                 new KeyValuePair<string, string>("cmdFileNew", "新建"),
@@ -1728,8 +1731,8 @@ namespace CustomToolbar2
                 new KeyValuePair<string, string>("mnuInsertRC", "增加行或列"),
                 new KeyValuePair<string, string>("cmdCapital", "大写金额"),
                 new KeyValuePair<string, string>("cmdPhoneInput", "手机扫码输入"),
-                new KeyValuePair<string, string>("fontBox", "字体"),
-                new KeyValuePair<string, string>("sizeBox", "字号"),
+                new KeyValuePair<string, string>(fontId, "字体"),
+                new KeyValuePair<string, string>(sizeId, "字号"),
                 new KeyValuePair<string, string>("cmdFormatCellsDialog", "单元格格式"),
                 new KeyValuePair<string, string>("fmtBold", "加粗"),
                 new KeyValuePair<string, string>("fmtItalic", "倾斜"),
