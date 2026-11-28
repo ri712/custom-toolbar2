@@ -577,8 +577,10 @@ namespace CustomToolbar2
             // 点击窗口以外的区域后：窗口消失 + 焦点回文档（用户要求，与行距浮窗一致）
             Deactivate += (s, e) =>
             {
-                Close();
-                try { CustomToolbar2.Connect.Log("PhoneInputForm deactivated -> close+focus"); } catch { }
+                // Hide 而非 Close：销毁的话第二次点按钮 ActivateForm 找不到窗口；
+                // 且 Close 曾连带停服务（已移除）——Hide 保证服务继续跑、文字能同步
+                Hide();
+                try { CustomToolbar2.Connect.Log("PhoneInputForm deactivated -> hide+focus"); } catch { }
                 if (PhoneInput.FocusDocAfterClose != null) { PhoneInput.FocusDocAfterClose(); }
             };
             FormBorderStyle = FormBorderStyle.None;          // 无标题栏（用户要求）
