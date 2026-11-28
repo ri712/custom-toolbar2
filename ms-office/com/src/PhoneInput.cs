@@ -924,7 +924,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
 
         _commonIds = new HashSet<string> { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "tblDraw", "tblEraser", "galCellAlign", "cmdCapital", "cmdPhoneInput",   // tbl 三项在工具栏「全选」后「大写金额」前，属常用组（v2.440 顺序错因）
                                            "cmdFilePrintPreview", "cmdPageSetup", "cmdViewPageBreak", "cmdInsRowBelow", "cmdInsColRight",
-                                           "mnuInsertRC", "cmdRowsInsert", "cmdColsInsert" };   // Excel 常用组成员（增加行或列菜单+子项）
+                                           "mnuInsertRC" };   // Excel 常用组成员（只要菜单本身，用户拍板不列子项）
 
         // 用原生 CheckBox（彻底摆脱 CheckedListBox 的选中高亮/焦点问题），4 列 Panel
         var table = new System.Windows.Forms.TableLayoutPanel

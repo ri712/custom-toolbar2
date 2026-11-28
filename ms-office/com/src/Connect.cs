@@ -1623,9 +1623,9 @@ namespace CustomToolbar2
         {
             { "grpCommon", new[] { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput",
                                    "cmdFilePrintPreview", "cmdPageSetup", "cmdViewPageBreak", "cmdInsRowBelow", "cmdInsColRight",
-                                   "mnuInsertRC", "cmdRowsInsert", "cmdColsInsert" } },
+                                   "mnuInsertRC" } },
             { "grpFmt", new[] { "fontBox", "sizeBox", "cmdFontDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "cmdLineSpacing", "cmdBordersShading", "cmdParagraphDialog",
-                                   "cmdFormatCellsDialog", "mnuBorder", "cmdRowHeight", "cmdColumnWidth", "cmdBorderNone", "cmdBordersAll", "cmdBorderOutside", "cmdBorderInside", "cmdBorderBottom", "cmdBorderTop", "cmdBorderLeft", "cmdBorderRight", "fontBox", "sizeBox" } },
+                                   "cmdFormatCellsDialog", "mnuBorder", "cmdRowHeight", "cmdColumnWidth", "fontBox", "sizeBox" } },
         };
 
         // 组级可见性：组内成员全部被隐藏时整组消失
@@ -1726,10 +1726,6 @@ namespace CustomToolbar2
                 new KeyValuePair<string, string>("cmdRedo", "恢复"),
                 new KeyValuePair<string, string>("cmdSelectAll", "全选"),
                 new KeyValuePair<string, string>("mnuInsertRC", "增加行或列"),
-                new KeyValuePair<string, string>("cmdRowsInsert", "在上方插入行"),
-                new KeyValuePair<string, string>("cmdInsRowBelow", "在下方插入行"),
-                new KeyValuePair<string, string>("cmdColsInsert", "在左侧插入列"),
-                new KeyValuePair<string, string>("cmdInsColRight", "在右侧插入列"),
                 new KeyValuePair<string, string>("cmdCapital", "大写金额"),
                 new KeyValuePair<string, string>("cmdPhoneInput", "手机扫码输入"),
                 new KeyValuePair<string, string>("fontBox", "字体"),
@@ -1738,14 +1734,6 @@ namespace CustomToolbar2
                 new KeyValuePair<string, string>("mnuBorder", "边框"),
                 new KeyValuePair<string, string>("cmdRowHeight", "行高"),
                 new KeyValuePair<string, string>("cmdColumnWidth", "列宽"),
-                new KeyValuePair<string, string>("cmdBorderNone", "无框线"),
-                new KeyValuePair<string, string>("cmdBordersAll", "所有框线"),
-                new KeyValuePair<string, string>("cmdBorderOutside", "外侧框线"),
-                new KeyValuePair<string, string>("cmdBorderInside", "内侧框线"),
-                new KeyValuePair<string, string>("cmdBorderBottom", "下框线"),
-                new KeyValuePair<string, string>("cmdBorderTop", "上框线"),
-                new KeyValuePair<string, string>("cmdBorderLeft", "左框线"),
-                new KeyValuePair<string, string>("cmdBorderRight", "右框线"),
             };
             return list;
         }
