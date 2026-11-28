@@ -123,7 +123,7 @@ namespace CustomToolbar2
 
         public override void FocusDocument()
         {
-            try { app.Activate(); Connect.Log("FocusDocument(excel) ok"); }
+            try { app.ActiveWindow.Activate(); Connect.Log("FocusDocument(excel) ok"); }
             catch (Exception ex) { Connect.Log("FocusDocument(excel) failed: " + ex.Message); }
         }
         internal Excel.Application App { get { return app; } }   // 手机换格检测用
@@ -962,7 +962,7 @@ namespace CustomToolbar2
 
         public override void FocusDocument()
         {
-            try { app.Activate(); Connect.Log("FocusDocument(ppt) ok"); }
+            try { app.ActiveWindow.Activate(); Connect.Log("FocusDocument(ppt) ok"); }
             catch (Exception ex) { Connect.Log("FocusDocument(ppt) failed: " + ex.Message); }
         }
         internal Ppt.Application App { get { return app; } }   // 手机选区探测用
