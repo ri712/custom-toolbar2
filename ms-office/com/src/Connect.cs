@@ -1625,7 +1625,7 @@ namespace CustomToolbar2
                                    "cmdFilePrintPreview", "cmdPageSetup", "cmdViewPageBreak", "cmdInsRowBelow", "cmdInsColRight",
                                    "mnuInsertRC" } },
             { "grpFmt", new[] { "fontBox", "sizeBox", "cmdFontDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "cmdLineSpacing", "cmdBordersShading", "cmdParagraphDialog",
-                                   "cmdFormatCellsDialog", "mnuBorder", "cmdRowHeight", "cmdColumnWidth", "fontBox", "sizeBox" } },
+                                   "cmdFormatCellsDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "fmtMerge", "cmdRowHeight", "cmdColumnWidth", "mnuBorder", "fontBox", "sizeBox" } },
         };
 
         // 组级可见性：组内成员全部被隐藏时整组消失
@@ -1731,9 +1731,19 @@ namespace CustomToolbar2
                 new KeyValuePair<string, string>("fontBox", "字体"),
                 new KeyValuePair<string, string>("sizeBox", "字号"),
                 new KeyValuePair<string, string>("cmdFormatCellsDialog", "单元格格式"),
-                new KeyValuePair<string, string>("mnuBorder", "边框"),
+                new KeyValuePair<string, string>("fmtBold", "加粗"),
+                new KeyValuePair<string, string>("fmtItalic", "倾斜"),
+                new KeyValuePair<string, string>("fmtUnderline", "下划线"),
+                new KeyValuePair<string, string>("fmtAlignLeft", "左对齐"),
+                new KeyValuePair<string, string>("fmtAlignCenter", "居中"),
+                new KeyValuePair<string, string>("fmtAlignRight", "右对齐"),
+                new KeyValuePair<string, string>("fmtAlignJustify", "两端对齐"),
+                new KeyValuePair<string, string>("fmtSuper", "上标"),
+                new KeyValuePair<string, string>("fmtSub", "下标"),
+                new KeyValuePair<string, string>("fmtMerge", "合并居中"),
                 new KeyValuePair<string, string>("cmdRowHeight", "行高"),
                 new KeyValuePair<string, string>("cmdColumnWidth", "列宽"),
+                new KeyValuePair<string, string>("mnuBorder", "边框"),
             };
             return list;
         }
