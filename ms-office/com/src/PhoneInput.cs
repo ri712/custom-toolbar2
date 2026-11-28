@@ -653,10 +653,10 @@ namespace CustomToolbar2
             });
             MouseUp += new MouseEventHandler(delegate(object s, MouseEventArgs e) { _dragging = false; });
 
-            FormClosing += new FormClosingEventHandler(delegate(object s, FormClosingEventArgs e)
-            {
-                PhoneInput.Stop();
-            });
+            // ⚠️ 失焦关闭窗口时**不能停服务**（v2.435 引入回归）：
+            //    用户扫开网页后窗口失焦自动关闭 → 若这里 Stop()，网页就再也提交不了文字
+            //    （症状：能扫码、能开网页，就是同步不进表格）。服务由下次 Start() 重启。
+            // FormClosing 不再 PhoneInput.Stop();
         }
     }
 }
