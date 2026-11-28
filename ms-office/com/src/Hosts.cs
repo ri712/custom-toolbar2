@@ -47,37 +47,6 @@ namespace CustomToolbar2
         // 取宿主活动窗口句柄（对话框 Owner 绑定用）
         public virtual System.IntPtr GetActiveHwnd() { return System.IntPtr.Zero; }
 
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool SetForegroundWindow(System.IntPtr hWnd);
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern System.IntPtr GetForegroundWindow();
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, System.IntPtr processId);
-        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-        private static extern uint GetCurrentThreadId();
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, System.UIntPtr dwExtraInfo);
-
-        // 强激活宿主窗口：绕过 Windows 前台锁定（SetForegroundWindow 只允许前台进程调用）
-        protected static void BringHostToFront()
-        {
-            try
-            {
-                System.IntPtr h = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
-                if (h == System.IntPtr.Zero) { return; }
-                uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), System.IntPtr.Zero);
-                uint curThread = GetCurrentThreadId();
-                bool attached = (fgThread != 0 && fgThread != curThread) && AttachThreadInput(curThread, fgThread, true);
-                keybd_event(0x12, 0, 0, System.UIntPtr.Zero);          // Alt down（解锁前台锁定）
-                SetForegroundWindow(h);
-                keybd_event(0x12, 0, 2, System.UIntPtr.Zero);          // Alt up
-                if (attached) { AttachThreadInput(curThread, fgThread, false); }
-            }
-            catch { }
-        }
-
         // 宿主程序路径 —— 用来区分 WPS 与 MS Office（两者 Application.Name 都叫 "Microsoft Excel"）
         public virtual string AppPath
         {
@@ -154,7 +123,7 @@ namespace CustomToolbar2
 
         public override void FocusDocument()
         {
-            try { app.ActiveWindow.Activate(); BringHostToFront(); Connect.Log("FocusDocument(excel) ok"); }
+            try { app.ActiveWindow.Activate(); Connect.Log("FocusDocument(excel) ok"); }
             catch (Exception ex) { Connect.Log("FocusDocument(excel) failed: " + ex.Message); }
         }
         internal Excel.Application App { get { return app; } }   // 手机换格检测用
@@ -402,7 +371,7 @@ namespace CustomToolbar2
                 try { su = app.ScreenUpdating; app.ScreenUpdating = false; } catch { }
                 try
                 {
-                    // 模拟 Ctrl+V（宿主前台已由 BringHostToFront 保证）
+                    // 模拟 Ctrl+V（宿主已 ActiveWindow.Activate）
                     Typing.PressCombo(0x11 /*VK_CONTROL*/, 0x56 /*V*/);
                     System.Threading.Thread.Sleep(300);            // 等宿主完成粘贴
                     Excel.Shape sh = null;
@@ -993,7 +962,7 @@ namespace CustomToolbar2
 
         public override void FocusDocument()
         {
-            try { app.ActiveWindow.Activate(); BringHostToFront(); Connect.Log("FocusDocument(ppt) ok"); }
+            try { app.ActiveWindow.Activate(); Connect.Log("FocusDocument(ppt) ok"); }
             catch (Exception ex) { Connect.Log("FocusDocument(ppt) failed: " + ex.Message); }
         }
         internal Ppt.Application App { get { return app; } }   // 手机选区探测用
