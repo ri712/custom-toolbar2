@@ -1684,6 +1684,9 @@ namespace CustomToolbar2
 
         private List<KeyValuePair<string, string>> BuildWordList()
         {
+            bool office = (mHost != null && mHost.Kind == HostKind.Word && !IsWpsHost());
+            string fontId = office ? "Font" : "fontBox";           // Office 用原生 comboBox idMso，WPS 用自定义 dropDown
+            string sizeId = office ? "FontSize" : "sizeBox";
             var list = new List<KeyValuePair<string, string>>
             {
                     new KeyValuePair<string, string>("cmdFileNew", "新建"),
@@ -1703,8 +1706,8 @@ namespace CustomToolbar2
                     new KeyValuePair<string, string>("galCellAlign", "单元格对齐方式"),
                     new KeyValuePair<string, string>("cmdCapital", "大写金额"),
                     new KeyValuePair<string, string>("cmdPhoneInput", "手机扫码输入"),
-                    new KeyValuePair<string, string>("fontBox", "字体框"),
-                    new KeyValuePair<string, string>("sizeBox", "字号框"),
+                    new KeyValuePair<string, string>(fontId, "字体框"),
+                    new KeyValuePair<string, string>(sizeId, "字号框"),
                     new KeyValuePair<string, string>("cmdFontDialog", "字体设置"),
                     new KeyValuePair<string, string>("fmtBold", "加粗"),
                     new KeyValuePair<string, string>("fmtItalic", "倾斜"),

@@ -83,8 +83,8 @@
                按下态由 modFmtState.OnFmtToggle 用 ExecuteMso 转发原生命令后 Invalidate，
                光标移动时由宿主选区事件（clsXxxEvents）刷新。 -->
           <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
-          <comboBox idMso="Font" sizeString="微软雅黑"/>
-          <comboBox idMso="FontSize" sizeString="小六00"/>
+          <comboBox idMso="Font" getVisible="IsCmdVisible" sizeString="微软雅黑"/>
+          <comboBox idMso="FontSize" getVisible="IsCmdVisible" sizeString="小六00"/>
           <button id="cmdFontDialog" label="字体设置" getVisible="IsCmdVisible" onAction="OnMso" tag="FontDialog"/>
           <toggleButton id="fmtBold"      label="加粗"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
           <toggleButton id="fmtItalic"    label="倾斜"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
