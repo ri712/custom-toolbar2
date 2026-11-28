@@ -1621,8 +1621,10 @@ namespace CustomToolbar2
         // 组 → 成员映射（用于「隐藏整组」判断）
         internal static readonly Dictionary<string, string[]> GroupMembers = new Dictionary<string, string[]>
         {
-            { "grpCommon", new[] { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput" } },
-            { "grpFmt", new[] { "fontBox", "sizeBox", "cmdFontDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "cmdLineSpacing", "cmdBordersShading", "cmdParagraphDialog" } },
+            { "grpCommon", new[] { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput",
+                                   "cmdFilePrintPreview", "cmdPageSetup", "cmdViewPageBreak", "cmdInsRowBelow", "cmdInsColRight" } },
+            { "grpFmt", new[] { "fontBox", "sizeBox", "cmdFontDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "cmdLineSpacing", "cmdBordersShading", "cmdParagraphDialog",
+                                   "cmdFormatCellsDialog", "cmdRowHeight", "cmdColumnWidth", "cmdBorderNone", "cmdBordersAll", "cmdBorderOutside", "cmdBorderInside", "cmdBorderBottom", "cmdBorderTop", "cmdBorderLeft", "cmdBorderRight" } },
         };
 
         // 组级可见性：组内成员全部被隐藏时整组消失
@@ -1654,8 +1656,21 @@ namespace CustomToolbar2
             try
             {
                 LoadHiddenCmds();
-                var list = new List<KeyValuePair<string, string>>
+                var list = (mHost != null && mHost.Kind == HostKind.Excel) ? BuildExcelList() : BuildWordList();
+                System.IntPtr ownerHwnd = (mHost != null) ? mHost.GetActiveHwnd() : System.IntPtr.Zero;
+                HiddenButtonsDialogHost.Show(list, _hiddenCmds, (id, hide) =>
                 {
+                    SetCmdHidden(id, hide);
+                    try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }   // 全部刷新，即时生效
+                }, IsGroupAllHidden, IsGroupNoneHidden, ownerHwnd);
+            }
+            catch (Exception ex) { Log("OnHideButtons failed: " + ex.Message); }
+        }
+
+        private List<KeyValuePair<string, string>> BuildWordList()
+        {
+            var list = new List<KeyValuePair<string, string>>
+            {
                     new KeyValuePair<string, string>("cmdFileNew", "新建"),
                     new KeyValuePair<string, string>("cmdFileOpen", "打开"),
                     new KeyValuePair<string, string>("cmdFileSave", "保存"),
@@ -1689,14 +1704,43 @@ namespace CustomToolbar2
                     new KeyValuePair<string, string>("cmdBordersShading", "边框和底纹"),
                     new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
                 };
-                System.IntPtr ownerHwnd = (mHost != null) ? mHost.GetActiveHwnd() : System.IntPtr.Zero;
-                HiddenButtonsDialogHost.Show(list, _hiddenCmds, (id, hide) =>
-                {
-                    SetCmdHidden(id, hide);
-                    try { if (mRibbon != null) { mRibbon.Invalidate(); } } catch { }   // 全部刷新，即时生效
-                }, IsGroupAllHidden, IsGroupNoneHidden, ownerHwnd);
-            }
-            catch (Exception ex) { Log("OnHideButtons failed: " + ex.Message); }
+            return list;
+        }
+
+        private List<KeyValuePair<string, string>> BuildExcelList()
+        {
+            var list = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("cmdFileNew", "新建"),
+                new KeyValuePair<string, string>("cmdFileOpen", "打开"),
+                new KeyValuePair<string, string>("cmdFileSave", "保存"),
+                new KeyValuePair<string, string>("cmdFilePrintPreview", "打印"),
+                new KeyValuePair<string, string>("cmdPageSetup", "预览"),
+                new KeyValuePair<string, string>("cmdViewPageBreak", "分页预览"),
+                new KeyValuePair<string, string>("cmdCut", "剪切"),
+                new KeyValuePair<string, string>("cmdCopy", "复制"),
+                new KeyValuePair<string, string>("cmdPaste", "粘贴"),
+                new KeyValuePair<string, string>("cmdFormatPainter", "格式刷"),
+                new KeyValuePair<string, string>("cmdUndo", "撤消"),
+                new KeyValuePair<string, string>("cmdRedo", "恢复"),
+                new KeyValuePair<string, string>("cmdSelectAll", "全选"),
+                new KeyValuePair<string, string>("cmdInsRowBelow", "在下方插入行"),
+                new KeyValuePair<string, string>("cmdInsColRight", "在右侧插入列"),
+                new KeyValuePair<string, string>("cmdCapital", "大写金额"),
+                new KeyValuePair<string, string>("cmdPhoneInput", "手机扫码输入"),
+                new KeyValuePair<string, string>("cmdFormatCellsDialog", "单元格格式"),
+                new KeyValuePair<string, string>("cmdRowHeight", "行高"),
+                new KeyValuePair<string, string>("cmdColumnWidth", "列宽"),
+                new KeyValuePair<string, string>("cmdBorderNone", "无框线"),
+                new KeyValuePair<string, string>("cmdBordersAll", "所有框线"),
+                new KeyValuePair<string, string>("cmdBorderOutside", "外侧框线"),
+                new KeyValuePair<string, string>("cmdBorderInside", "内侧框线"),
+                new KeyValuePair<string, string>("cmdBorderBottom", "下框线"),
+                new KeyValuePair<string, string>("cmdBorderTop", "上框线"),
+                new KeyValuePair<string, string>("cmdBorderLeft", "左框线"),
+                new KeyValuePair<string, string>("cmdBorderRight", "右框线"),
+            };
+            return list;
         }
 
         // 行距按钮的按下效果：浮窗显示中 = 按下（toggleButton getPressed）

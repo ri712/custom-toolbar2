@@ -6,23 +6,23 @@
     <tabs>
       <tab id="tabCustomToolbar2" label="自定义工具栏2" insertAfterMso="TabAddIns">
 
-        <group id="grpCommon" label="常用">
-          <button id="cmdFileNew" label="新建" onAction="OnMso" tag="FileNew"/>
-          <button id="cmdFileOpen" label="打开" onAction="OnMso" tag="FileOpen"/>
-          <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" onAction="OnMso" tag="FileSave"/>
+        <group id="grpCommon" label="常用" getVisible="IsGroupVisible">
+          <button id="cmdFileNew" label="新建" getVisible="IsCmdVisible" onAction="OnMso" tag="FileNew"/>
+          <button id="cmdFileOpen" label="打开" getVisible="IsCmdVisible" onAction="OnMso" tag="FileOpen"/>
+          <button id="cmdFileSave" label="保存" getEnabled="GetSaveEnabled" getVisible="IsCmdVisible" onAction="OnMso" tag="FileSave"/>
           <!-- 打印/预览（2026-10-24）：与 Word 统一。原来用 FilePrintPreview 弹的是老式
                预览窗口，改用 PrintPreviewAndPrint 走「文件 → 打印」backstage（带实时预览）。 -->
-          <button id="cmdFilePrintPreview" label="打印" onAction="OnMso" tag="PrintPreviewAndPrint"/>
+          <button id="cmdFilePrintPreview" label="打印" getVisible="IsCmdVisible" onAction="OnMso" tag="PrintPreviewAndPrint"/>
           <!-- 页面设置（2026-10-13 应要求加入）：Excel 没有对应的 idMso，
                由 OnPageSetup 打开内置对话框 Dialogs(xlDialogPageSetup)。 -->
-          <button id="cmdPageSetup" label="预览" onAction="OnPrintPreview"/>
+          <button id="cmdPageSetup" label="预览" getVisible="IsCmdVisible" onAction="OnPrintPreview"/>
           <!-- 预览（2026-11-14 应要求）：原「页面设置」改为打印预览（Ctrl+F2 的界面）；
                OnPrintPreview 优先宿主对象模型预览，mso 兜底 PrintPreviewAndPrint（Backstage）。 -->
           <toggleButton id="cmdViewPageBreak" label="分页预览"
-                        getPressed="GetPageBreakPressed" onAction="OnTogglePageBreak"/>
-          <button id="cmdCut" label="剪切" onAction="OnMso" tag="Cut"/>
-          <button id="cmdCopy" label="复制" onAction="OnMso" tag="Copy"/>
-          <button id="cmdPaste" label="粘贴" onAction="OnMso" tag="Paste"/>
+                        getPressed="GetPageBreakPressed" getVisible="IsCmdVisible" onAction="OnTogglePageBreak"/>
+          <button id="cmdCut" label="剪切" getVisible="IsCmdVisible" onAction="OnMso" tag="Cut"/>
+          <button id="cmdCopy" label="复制" getVisible="IsCmdVisible" onAction="OnMso" tag="Copy"/>
+          <button id="cmdPaste" label="粘贴" getVisible="IsCmdVisible" onAction="OnMso" tag="Paste"/>
           <!-- 格式刷（2026-10-13 应要求加入）：单击用一次、双击连续用，这个语义由
                宿主自己的命令负责，自己写按钮反而做不出"双击保持"。
                注意：必须用 <control> 引用 —— FormatPainter 在宿主里是 toggleButton，
@@ -33,30 +33,30 @@
                可用态：getEnabled 只在 InvalidateControl 时才重算，所以宿主侧配了一个
                400ms 轮询（GetEnabledMso）→ 状态变了才 Invalidate → 该置灰就置灰。
                （曾经的教训是"自定义按钮挂 getEnabled 会永久禁用"——那是因为没人刷新它。） -->
-          <button id="cmdUndo" label="撤消" getEnabled="GetUndoEnabled" onAction="OnMso" tag="Undo"/>
-          <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" onAction="OnMso" tag="Redo"/>
-          <button id="cmdSelectAll" label="全选" onAction="OnMso" tag="SelectAll"/>
+          <button id="cmdUndo" label="撤消" getEnabled="GetUndoEnabled" getVisible="IsCmdVisible" onAction="OnMso" tag="Undo"/>
+          <button id="cmdRedo" label="恢复" getEnabled="GetRedoEnabled" getVisible="IsCmdVisible" onAction="OnMso" tag="Redo"/>
+          <button id="cmdSelectAll" label="全选" getVisible="IsCmdVisible" onAction="OnMso" tag="SelectAll"/>
           <!-- 与 WPS 版（wps-classic-menu v1.115.0）同一套标签与语义：
                &A/&B/&L/&R 是加速键（宿主会渲染成带下划线/括号的字母）。 -->
           <menu id="mnuInsertRC" label="增加行或列">
-            <button id="cmdRowsInsert"  label="在上方插入行(&amp;A)" onAction="OnInsertRC" tag="RowAbove"/>
-            <button id="cmdInsRowBelow" label="在下方插入行(&amp;B)" onAction="OnInsertRC" tag="RowBelow"/>
-            <button id="cmdColsInsert"  label="在左侧插入列(&amp;L)" onAction="OnInsertRC" tag="ColLeft"/>
-            <button id="cmdInsColRight" label="在右侧插入列(&amp;R)" onAction="OnInsertRC" tag="ColRight"/>
+            <button id="cmdRowsInsert"  label="在上方插入行(&amp;A)" getVisible="IsCmdVisible" onAction="OnInsertRC" tag="RowAbove"/>
+            <button id="cmdInsRowBelow" label="在下方插入行(&amp;B)" getVisible="IsCmdVisible" onAction="OnInsertRC" tag="RowBelow"/>
+            <button id="cmdColsInsert"  label="在左侧插入列(&amp;L)" getVisible="IsCmdVisible" onAction="OnInsertRC" tag="ColLeft"/>
+            <button id="cmdInsColRight" label="在右侧插入列(&amp;R)" getVisible="IsCmdVisible" onAction="OnInsertRC" tag="ColRight"/>
           </menu>
-          <button id="cmdCapital" label="大写金额" onAction="OnCapitalAmount"/>
-          <button id="cmdPhoneInput" label="手机扫码输入" onAction="OnPhoneInput"/>
+          <button id="cmdCapital" label="大写金额" getVisible="IsCmdVisible" onAction="OnCapitalAmount"/>
+          <button id="cmdPhoneInput" label="手机扫码输入" getVisible="IsCmdVisible" onAction="OnPhoneInput"/>
         </group>
 
 
-        <group id="grpFmt" label="格式">
+        <group id="grpFmt" label="格式" getVisible="IsGroupVisible">
           <!-- 开关按钮是**自定义**控件：idMso 的 toggleButton 在"无图标"模式下
                宿主连文字都不画（12px 空白条），size="large" 又把图标带回来。
                详见 word.xml 同位置注释 / 安装说明坑 18。 -->
           <!-- 字体栏已并入本组（2026-10-12：用户要求把「字体」合并进「格式」） -->
           <comboBox idMso="Font" sizeString="微软雅黑"/>
           <comboBox idMso="FontSize" sizeString="小六00"/>
-          <button id="cmdFormatCellsDialog" label="单元格格式" onAction="OnMso" tag="FormatCellsDialog"/>
+          <button id="cmdFormatCellsDialog" label="单元格格式" getVisible="IsCmdVisible" onAction="OnMso" tag="FormatCellsDialog"/>
           <toggleButton id="fmtBold"      label="加粗"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Bold"/>
           <toggleButton id="fmtItalic"    label="倾斜"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Italic"/>
           <toggleButton id="fmtUnderline" label="下划线"   getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Underline"/>
@@ -67,18 +67,18 @@
           <toggleButton id="fmtSuper"     label="上标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Superscript"/>
           <toggleButton id="fmtSub"       label="下标"     getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
           <toggleButton id="fmtMerge"     label="合并居中" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="MergeCenter"/>
-          <button id="cmdRowHeight" label="行高" onAction="OnMso" tag="RowHeight"/>
-          <button id="cmdColumnWidth" label="列宽" onAction="OnMso" tag="ColumnWidth"/>
+          <button id="cmdRowHeight" label="行高" getVisible="IsCmdVisible" onAction="OnMso" tag="RowHeight"/>
+          <button id="cmdColumnWidth" label="列宽" getVisible="IsCmdVisible" onAction="OnMso" tag="ColumnWidth"/>
           <!-- 边框菜单原在「颜色」组，2026-10-12 起移到「格式」组（用户要求） -->
           <menu id="mnuBorder" label="边框">
-            <button id="cmdBorderNone" label="无框线" onAction="OnMso" tag="BorderNone"/>
-            <button id="cmdBordersAll" label="所有框线" onAction="OnMso" tag="BordersAll"/>
-            <button id="cmdBorderOutside" label="外侧框线" onAction="OnMso" tag="BorderOutside"/>
-            <button id="cmdBorderInside" label="内侧框线" onAction="OnMso" tag="BorderInside"/>
-            <button id="cmdBorderBottom" label="下框线" onAction="OnMso" tag="BorderBottom"/>
-            <button id="cmdBorderTop" label="上框线" onAction="OnMso" tag="BorderTop"/>
-            <button id="cmdBorderLeft" label="左框线" onAction="OnMso" tag="BorderLeft"/>
-            <button id="cmdBorderRight" label="右框线" onAction="OnMso" tag="BorderRight"/>
+            <button id="cmdBorderNone" label="无框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderNone"/>
+            <button id="cmdBordersAll" label="所有框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BordersAll"/>
+            <button id="cmdBorderOutside" label="外侧框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderOutside"/>
+            <button id="cmdBorderInside" label="内侧框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderInside"/>
+            <button id="cmdBorderBottom" label="下框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderBottom"/>
+            <button id="cmdBorderTop" label="上框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderTop"/>
+            <button id="cmdBorderLeft" label="左框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderLeft"/>
+            <button id="cmdBorderRight" label="右框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderRight"/>
           </menu>
         </group>
 
@@ -141,8 +141,9 @@
 
         <group id="grpAutoShow" label="设置">
           <toggleButton id="cmdAutoShowTab" label="自动切换"
-                        getPressed="GetAutoShowPressed" onAction="OnToggleAutoShow"/>
-                      <button id="cmdAbout" label="关于…" onAction="OnAbout"/>
+                        getPressed="GetAutoShowPressed" getVisible="IsCmdVisible" onAction="OnToggleAutoShow"/>
+                      <button id="cmdHideButtons" label="隐藏按钮…" onAction="OnHideButtons"/>
+                      <button id="cmdAbout" label="关于…" getVisible="IsCmdVisible" onAction="OnAbout"/>
         </group>
 
 
