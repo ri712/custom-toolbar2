@@ -667,7 +667,8 @@ namespace CustomToolbar2
 // ------------------------------------------------ 浮动提示窗（按钮下方，点其它地方消失）
 internal class HintForm : System.Windows.Forms.Form
 {
-    private System.Windows.Forms.Timer _outsideClickTimer;
+    private System.Threading.Timer _outsideClickTimer;
+    private System.Drawing.Rectangle _hintBounds;                  // 缓存窗口矩形（后台线程不能读 WinForms 属性）
 
     // 关键：浮窗永不抢焦点——焦点从始至终留在文档（用户点文档时自然在文档，不需要任何"抢回"）
     protected override bool ShowWithoutActivation { get { return true; } }
@@ -705,26 +706,26 @@ internal class HintForm : System.Windows.Forms.Form
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
         Location = new System.Drawing.Point(p.X + 8, p.Y + 22);     // 按钮点击瞬间的鼠标位置下方
 
-        // 浮窗不抢焦点 → Deactivate 不再触发；改为轮询检测「在浮窗外按下鼠标」→ 关闭
-        // 因为浮窗从未抢焦点，用户点文档时焦点自然在文档——无需 SetForegroundWindow/AttachThreadInput
-        _outsideClickTimer = new System.Windows.Forms.Timer { Interval = 40 };
-        _outsideClickTimer.Tick += (s, e) =>
+        // 浮窗不抢焦点 → Deactivate 不触发；用【线程池】定时器检测浮窗外点击：
+        // WinForms Timer 依赖 UI 消息泵，Excel 进入公式栏编辑时消息泵忙→Tick 不触发（用户实测提示不消失）
+        _hintBounds = new System.Drawing.Rectangle(Location, Size);
+        Shown += (s, e) => { _hintBounds = Bounds; };              // AutoSize 定尺寸后刷新缓存
+        _outsideClickTimer = new System.Threading.Timer((state) =>
         {
             try
             {
                 bool leftDown = (GetAsyncKeyState(0x01) & 0x8000) != 0;
-                if (leftDown && !Bounds.Contains(System.Windows.Forms.Cursor.Position))
+                if (leftDown && !_hintBounds.Contains(System.Windows.Forms.Cursor.Position))
                 {
-                    _outsideClickTimer.Stop();
-                    Close();
+                    _outsideClickTimer.Change(System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
+                    try { BeginInvoke((MethodInvoker)(() => Close())); } catch { }   // 切回 UI 线程关窗
                 }
             }
             catch { }
-        };
-        _outsideClickTimer.Start();
+        }, null, 30, 30);
         FormClosed += (s, e) =>
         {
-            if (_outsideClickTimer != null) { _outsideClickTimer.Stop(); _outsideClickTimer.Dispose(); _outsideClickTimer = null; }
+            if (_outsideClickTimer != null) { _outsideClickTimer.Dispose(); _outsideClickTimer = null; }
         };
         Deactivate += (s, e) => Close();                           // 备用：万一被激活，失焦也关
     }
