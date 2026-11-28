@@ -665,6 +665,24 @@ namespace CustomToolbar2
 // ------------------------------------------------ 浮动提示窗（按钮下方，点其它地方消失）
 internal class HintForm : System.Windows.Forms.Form
 {
+    private System.Windows.Forms.Timer _outsideClickTimer;
+
+    // 关键：浮窗永不抢焦点——焦点从始至终留在文档（用户点文档时自然在文档，不需要任何"抢回"）
+    protected override bool ShowWithoutActivation { get { return true; } }
+
+    protected override System.Windows.Forms.CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x08000000;                              // WS_EX_NOACTIVATE：鼠标点浮窗也不激活
+            return cp;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
     public HintForm(string text)
     {
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
@@ -684,12 +702,29 @@ internal class HintForm : System.Windows.Forms.Form
         Controls.Add(lbl);
         System.Drawing.Point p = System.Windows.Forms.Cursor.Position;
         Location = new System.Drawing.Point(p.X + 8, p.Y + 22);     // 按钮点击瞬间的鼠标位置下方
-        Deactivate += (s, e) =>
+
+        // 浮窗不抢焦点 → Deactivate 不再触发；改为轮询检测「在浮窗外按下鼠标」→ 关闭
+        // 因为浮窗从未抢焦点，用户点文档时焦点自然在文档——无需 SetForegroundWindow/AttachThreadInput
+        _outsideClickTimer = new System.Windows.Forms.Timer { Interval = 40 };
+        _outsideClickTimer.Tick += (s, e) =>
         {
-            // 先焦点回文档再关闭：Close() 后焦点会被系统重新分配，先激活才有效
-            try { HintFocusBridge.FocusDocAfterHint(); } catch { }   // 焦点回文档（用户要求）
-            Close();                                                 // 点其它地方（失焦）→ 关闭
+            try
+            {
+                bool leftDown = (GetAsyncKeyState(0x01) & 0x8000) != 0;
+                if (leftDown && !Bounds.Contains(System.Windows.Forms.Cursor.Position))
+                {
+                    _outsideClickTimer.Stop();
+                    Close();
+                }
+            }
+            catch { }
         };
+        _outsideClickTimer.Start();
+        FormClosed += (s, e) =>
+        {
+            if (_outsideClickTimer != null) { _outsideClickTimer.Stop(); _outsideClickTimer.Dispose(); _outsideClickTimer = null; }
+        };
+        Deactivate += (s, e) => Close();                           // 备用：万一被激活，失焦也关
     }
 }
 
