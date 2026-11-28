@@ -1040,6 +1040,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
     private bool IsMemberOf(string id, string groupId)
     {
         if (groupId == "grpCommon") { return _commonIds.Contains(id); }
+        if (groupId == "grpColor") { return false; }            // 颜色组无成员项（原生取色器），哨兵 id 单独控制整组
         return !_commonIds.Contains(id);
     }
 
