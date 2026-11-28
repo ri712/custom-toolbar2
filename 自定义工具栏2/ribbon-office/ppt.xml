@@ -58,7 +58,7 @@
           <button id="cmdParagraphDialog" label="段落设置" getVisible="IsCmdVisible" onAction="OnMso" tag="ParagraphDialog"/>
         </group>
 
-        <group id="grpColor" label="颜色">
+        <group id="grpColor" label="颜色" getVisible="IsGroupVisible">
           <!-- 取色器只能用 <control> 引用：<control> 会忽略 showImage（强制自带色块图标），
                而 <button idMso="..."> 会被宿主拒绝、整组消失。 -->
           <control idMso="FontColorPicker"/>

@@ -939,6 +939,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         var groups = new[] {
             new { Title = "常用（全部）", Id = "grpCommon", Members = new List<KeyValuePair<string, string>>() },
             new { Title = "格式（全部）", Id = "grpFmt", Members = new List<KeyValuePair<string, string>>() },
+            new { Title = "颜色（全部）", Id = "grpColor", Members = new List<KeyValuePair<string, string>>() },   // 原生取色器组：只作整体隐藏单位
         };
         foreach (var kv in items)
         {
