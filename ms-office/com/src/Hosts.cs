@@ -120,6 +120,12 @@ namespace CustomToolbar2
     internal sealed class ExcelHost : HostAdapter
     {
         private readonly Excel.Application app;
+
+        public override void FocusDocument()
+        {
+            try { app.Activate(); Connect.Log("FocusDocument(excel) ok"); }
+            catch (Exception ex) { Connect.Log("FocusDocument(excel) failed: " + ex.Message); }
+        }
         internal Excel.Application App { get { return app; } }   // 手机换格检测用
 
         public ExcelHost(Excel.Application a) { app = a; Kind = HostKind.Excel; }
@@ -953,6 +959,12 @@ namespace CustomToolbar2
     internal sealed class PptHost : HostAdapter
     {
         private readonly Ppt.Application app;
+
+        public override void FocusDocument()
+        {
+            try { app.Activate(); Connect.Log("FocusDocument(ppt) ok"); }
+            catch (Exception ex) { Connect.Log("FocusDocument(ppt) failed: " + ex.Message); }
+        }
         internal Ppt.Application App { get { return app; } }   // 手机选区探测用
         // 会话内图片层叠状态：每张在前一张基础上往右下偏移一点（用户指定的层叠模式）
         private float _pptLastLeft = float.MinValue;      // 上一张图位置（MinValue=无图）
