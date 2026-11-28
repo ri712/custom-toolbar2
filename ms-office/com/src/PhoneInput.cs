@@ -915,6 +915,9 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                              HashSet<string> hidden, Action<string, bool> onToggle,
                              Func<string, bool> isGroupAllHidden, Func<string, bool> isGroupNoneHidden)
     {
+        // 强制视觉样式：Word 进程启用了（蓝底白勾），PPT 进程没启用（白底黑勾）——
+        // 显式设置 FlatStyle=Standard + UseVisualStyleBackColor，让两宿主外观一致
+        try { System.Windows.Forms.Application.EnableVisualStyles(); } catch { }
         Text = "隐藏按钮";
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
         MaximizeBox = false; MinimizeBox = false;
@@ -983,6 +986,8 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 {
                     Text = en.Display, AutoSize = true,
                     Margin = new System.Windows.Forms.Padding(2, 2, 2, 2),
+                    FlatStyle = System.Windows.Forms.FlatStyle.Standard,        // 视觉样式蓝勾（PPT 默认经典白勾）
+                    UseVisualStyleBackColor = true,
                     Checked = (en.GroupId == null) ? check : false,   // 组标题初始 false，末尾按成员实际勾选统一重算
                     ThreeState = false,   // 组标题点击时纯两态；半选态只在单项勾选派生时由 RefreshGroupStateByGroup 打开
                 };
