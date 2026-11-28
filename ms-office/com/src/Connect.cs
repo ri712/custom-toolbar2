@@ -1622,9 +1622,10 @@ namespace CustomToolbar2
         internal static readonly Dictionary<string, string[]> GroupMembers = new Dictionary<string, string[]>
         {
             { "grpCommon", new[] { "cmdFileNew", "cmdFileOpen", "cmdFileSave", "cmdPrintPreviewAndPrint", "cmdPageSetupDialog", "cmdCut", "cmdCopy", "cmdPaste", "cmdFormatPainter", "cmdUndo", "cmdRedo", "cmdSelectAll", "cmdCapital", "cmdPhoneInput",
-                                   "cmdFilePrintPreview", "cmdPageSetup", "cmdViewPageBreak", "cmdInsRowBelow", "cmdInsColRight" } },
+                                   "cmdFilePrintPreview", "cmdPageSetup", "cmdViewPageBreak", "cmdInsRowBelow", "cmdInsColRight",
+                                   "mnuInsertRC", "cmdRowsInsert", "cmdColsInsert" } },
             { "grpFmt", new[] { "fontBox", "sizeBox", "cmdFontDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "cmdLineSpacing", "cmdBordersShading", "cmdParagraphDialog",
-                                   "cmdFormatCellsDialog", "cmdRowHeight", "cmdColumnWidth", "cmdBorderNone", "cmdBordersAll", "cmdBorderOutside", "cmdBorderInside", "cmdBorderBottom", "cmdBorderTop", "cmdBorderLeft", "cmdBorderRight" } },
+                                   "cmdFormatCellsDialog", "mnuBorder", "cmdRowHeight", "cmdColumnWidth", "cmdBorderNone", "cmdBordersAll", "cmdBorderOutside", "cmdBorderInside", "cmdBorderBottom", "cmdBorderTop", "cmdBorderLeft", "cmdBorderRight", "fontBox", "sizeBox" } },
         };
 
         // 组级可见性：组内成员全部被隐藏时整组消失
@@ -1724,11 +1725,17 @@ namespace CustomToolbar2
                 new KeyValuePair<string, string>("cmdUndo", "撤消"),
                 new KeyValuePair<string, string>("cmdRedo", "恢复"),
                 new KeyValuePair<string, string>("cmdSelectAll", "全选"),
+                new KeyValuePair<string, string>("mnuInsertRC", "增加行或列"),
+                new KeyValuePair<string, string>("cmdRowsInsert", "在上方插入行"),
                 new KeyValuePair<string, string>("cmdInsRowBelow", "在下方插入行"),
+                new KeyValuePair<string, string>("cmdColsInsert", "在左侧插入列"),
                 new KeyValuePair<string, string>("cmdInsColRight", "在右侧插入列"),
                 new KeyValuePair<string, string>("cmdCapital", "大写金额"),
                 new KeyValuePair<string, string>("cmdPhoneInput", "手机扫码输入"),
+                new KeyValuePair<string, string>("fontBox", "字体"),
+                new KeyValuePair<string, string>("sizeBox", "字号"),
                 new KeyValuePair<string, string>("cmdFormatCellsDialog", "单元格格式"),
+                new KeyValuePair<string, string>("mnuBorder", "边框"),
                 new KeyValuePair<string, string>("cmdRowHeight", "行高"),
                 new KeyValuePair<string, string>("cmdColumnWidth", "列宽"),
                 new KeyValuePair<string, string>("cmdBorderNone", "无框线"),

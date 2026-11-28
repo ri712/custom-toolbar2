@@ -38,7 +38,7 @@
           <button id="cmdSelectAll" label="全选" getVisible="IsCmdVisible" onAction="OnMso" tag="SelectAll"/>
           <!-- 与 WPS 版（wps-classic-menu v1.115.0）同一套标签与语义：
                &A/&B/&L/&R 是加速键（宿主会渲染成带下划线/括号的字母）。 -->
-          <menu id="mnuInsertRC" label="增加行或列">
+          <menu id="mnuInsertRC" label="增加行或列" getVisible="IsCmdVisible">
             <button id="cmdRowsInsert"  label="在上方插入行(&amp;A)" getVisible="IsCmdVisible" onAction="OnInsertRC" tag="RowAbove"/>
             <button id="cmdInsRowBelow" label="在下方插入行(&amp;B)" getVisible="IsCmdVisible" onAction="OnInsertRC" tag="RowBelow"/>
             <button id="cmdColsInsert"  label="在左侧插入列(&amp;L)" getVisible="IsCmdVisible" onAction="OnInsertRC" tag="ColLeft"/>
@@ -70,7 +70,7 @@
           <button id="cmdRowHeight" label="行高" getVisible="IsCmdVisible" onAction="OnMso" tag="RowHeight"/>
           <button id="cmdColumnWidth" label="列宽" getVisible="IsCmdVisible" onAction="OnMso" tag="ColumnWidth"/>
           <!-- 边框菜单原在「颜色」组，2026-10-12 起移到「格式」组（用户要求） -->
-          <menu id="mnuBorder" label="边框">
+          <menu id="mnuBorder" label="边框" getVisible="IsCmdVisible">
             <button id="cmdBorderNone" label="无框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderNone"/>
             <button id="cmdBordersAll" label="所有框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BordersAll"/>
             <button id="cmdBorderOutside" label="外侧框线" getVisible="IsCmdVisible" onAction="OnMso" tag="BorderOutside"/>
