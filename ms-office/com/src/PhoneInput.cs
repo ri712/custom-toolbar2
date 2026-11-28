@@ -997,7 +997,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
 
         _onToggle = onToggle;
         Controls.Add(table);
-        ClientSize = new System.Drawing.Size(780, 400);            // 列宽 195：「单元格对齐方式」7 字在 DPI 下完整
+        ClientSize = new System.Drawing.Size(850, 400);            // 列宽 212：195 仍裁「单元格对齐方式」尾字（DPI），再+17
     }
 
     private void OnCheckChanged(Entry en)
