@@ -984,7 +984,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                     Text = en.Display, AutoSize = true,
                     Margin = new System.Windows.Forms.Padding(2, 2, 2, 2),
                     Checked = check,
-                    ThreeState = (en.GroupId != null),          // 组标题三态
+                    ThreeState = (en.GroupId != null && en.GroupId != "grpColor"),   // 组标题三态（颜色组是纯开关，无成员不参与三态）
                 };
                 if (en.GroupId != null && !isGroupAllHidden(en.GroupId) && !isGroupNoneHidden(en.GroupId))
                 {
@@ -1058,7 +1058,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 if (e0.Box.Checked) { count++; }
             }
         }
-        if (title == null || title.Box == null) { return; }
+        if (title == null || title.Box == null || gid == "grpColor") { return; }   // 颜色组纯开关，不参与三态刷新
         var state = (count == 0) ? System.Windows.Forms.CheckState.Unchecked
                   : (count == total) ? System.Windows.Forms.CheckState.Checked
                   : System.Windows.Forms.CheckState.Indeterminate;
