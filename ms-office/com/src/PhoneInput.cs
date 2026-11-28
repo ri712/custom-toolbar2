@@ -1029,9 +1029,10 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 }
                 // 无成员的组（颜色组：原生取色器无成员级回调）也要写哨兵 id，否则整组隐藏不生效
                 _onToggle("__" + en.GroupId, target);
-                en.Box.ThreeState = false;                      // 操作后回到明确态
+                bool wasThree = en.Box.ThreeState;               // 保留原三态设置（颜色组是纯开关，不能恢复成三态）
+                en.Box.ThreeState = false;
                 en.Box.CheckState = target ? System.Windows.Forms.CheckState.Checked : System.Windows.Forms.CheckState.Unchecked;
-                en.Box.ThreeState = true;
+                en.Box.ThreeState = wasThree;
             }
             else
             {
