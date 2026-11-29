@@ -114,6 +114,7 @@ namespace CustomToolbar2
             try
             {
                 mHost = CreateAdapter(Application);
+                _hiddenHostKind = (mHost == null) ? HostKind.Word : mHost.Kind;
                 Log("=== DLL 版本: " + BuildTag + " ===");
                 Log("OnConnection host=" + (mHost == null ? "unknown" : mHost.Kind.ToString()));
                 if (mHost != null) { mHost.HookEvents(OnHostSelectionChanged); }
@@ -1583,15 +1584,15 @@ namespace CustomToolbar2
 
         // ============ 隐藏按钮功能 ============
         private static readonly HashSet<string> _hiddenCmds = new HashSet<string>();
+        private static HostKind _hiddenHostKind = HostKind.Word;   // 宿主类型（静态，给 HiddenKeyPath 用）
 
         // 隐藏状态按宿主隔离：三宿主共用同名 id（cmdFileNew 等），存一个键会互相覆盖
         private static string HiddenKeyPath
         {
             get
             {
-                string host = (mHost == null) ? "Word" :
-                    (mHost.Kind == HostKind.Excel) ? "Excel" :
-                    (mHost.Kind == HostKind.PowerPoint) ? "PPT" : "Word";
+                string host = (_hiddenHostKind == HostKind.Excel) ? "Excel" :
+                    (_hiddenHostKind == HostKind.PowerPoint) ? "PPT" : "Word";
                 return "Software\\VB and VBA Program Settings\\CustomToolbar2\\Hidden\\" + host;
             }
         }
