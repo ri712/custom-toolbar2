@@ -1030,6 +1030,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         int perCol = 10;
         int totalPanels = 0;
         var panelEntries = new List<List<Entry>>();             // 每个 Panel 的条目
+        var columnGroups = new List<string>();                  // 每列所属组（组边界才画分割线）
         foreach (var grp in groups)
         {
             // 每组另起新列（用户要求）：标题+成员按 10 行/列切块
@@ -1041,6 +1042,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 var colEntries = new List<Entry>();
                 for (int k = i; k < i + perCol && k < chunk.Count; k++) { colEntries.Add(chunk[k]); }
                 panelEntries.Add(colEntries);
+                columnGroups.Add(grp.Id);
                 totalPanels++;
             }
         }
@@ -1058,8 +1060,8 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 Margin = new System.Windows.Forms.Padding(0),
                 AutoScroll = true,
             };
-            // 栏间分割线：在每列右边缘画竖线（最后一列不画）——Paint 画线不占布局空间
-            if (c < totalPanels - 1)
+            // 分割线只画在【组边界】（本列与下一列不同组）——同组内的列之间不画（用户要求）
+            if (c < totalPanels - 1 && columnGroups[c] != columnGroups[c + 1])
             {
                 int col = c;
                 panel.Paint += (s, e) =>
