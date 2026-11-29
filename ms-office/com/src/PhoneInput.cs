@@ -1082,7 +1082,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
 
         _onToggle = onToggle;
         Controls.Add(table);
-        ClientSize = new System.Drawing.Size(850, 400);            // 列宽 212：195 仍裁「单元格对齐方式」尾字（DPI），再+17
+        ClientSize = new System.Drawing.Size(212 * totalPanels + 20, 400);   // 每列 212：按列数动态算宽（加第 5 组后仍不裁标题/按钮名）
         // 首次打开：组标题状态从「实际显示的成员勾选」推导——不用全局字典（含三宿主所有 id，会误判半选）
         _syncing = true;
         try
