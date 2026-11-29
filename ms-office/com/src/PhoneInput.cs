@@ -1066,8 +1066,8 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 int col = c;
                 panel.Paint += (s, e) =>
                 {
-                    int x = e.ClipRectangle.Right - 1;
-                    using (var pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(220, 220, 220)))
+                    int x = e.ClipRectangle.Right - 2;
+                    using (var pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(190, 190, 190), 3f))   // 3px 加粗
                     {
                         e.Graphics.DrawLine(pen, x, 0, x, ((System.Windows.Forms.Control)s).ClientSize.Height);
                     }
