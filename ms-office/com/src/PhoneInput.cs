@@ -1021,6 +1021,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
             new { Title = "常用（全部）", Id = "grpCommon", Members = new List<KeyValuePair<string, string>>() },
             new { Title = "格式（全部）", Id = "grpFmt", Members = new List<KeyValuePair<string, string>>() },
             new { Title = "颜色（全部）", Id = "grpColor", Members = new List<KeyValuePair<string, string>>() },   // 原生取色器组：只作整体隐藏单位
+            new { Title = "符号栏（全部）", Id = "grpSym", Members = new List<KeyValuePair<string, string>>() },    // 符号栏：只作整体隐藏单位
         };
         foreach (var kv in items)
         {
@@ -1069,7 +1070,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                     Checked = (en.GroupId == null) ? check : false,   // 组标题初始 false，末尾按成员实际勾选统一重算
                     ThreeState = false,   // 组标题点击时纯两态；半选态只在单项勾选派生时由 RefreshGroupStateByGroup 打开
                 };
-                if (en.GroupId == "grpColor") { cb.Checked = check; }   // 颜色组哨兵：仍按注册表定初始态
+                if (en.GroupId == "grpColor" || en.GroupId == "grpSym") { cb.Checked = check; }   // 颜色组/符号栏哨兵：按注册表定初始态
                 en.Box = cb;
                 var captured = en;
                 cb.CheckedChanged += (s, e) => OnCheckChanged(captured);
@@ -1128,7 +1129,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
     private bool IsMemberOf(string id, string groupId)
     {
         if (groupId == "grpCommon") { return _commonIds.Contains(id); }
-        if (groupId == "grpColor") { return false; }            // 颜色组无成员项（原生取色器），哨兵 id 单独控制整组
+        if (groupId == "grpColor" || groupId == "grpSym") { return false; }   // 颜色组/符号栏无成员项，哨兵 id 单独控制整组
         return !_commonIds.Contains(id);
     }
 
@@ -1141,7 +1142,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
     // 从当前对话框实际显示的成员勾选状态，重算组标题三态
     private void RefreshGroupStateByGroup(string gid)
     {
-        if (gid == "grpColor") { return; }                     // 颜色组纯开关，不参与三态
+        if (gid == "grpColor" || gid == "grpSym") { return; }   // 颜色组/符号栏是纯开关，不参与三态
         Entry title = null; int count = 0, total = 0;
         foreach (var e0 in _entries)
         {

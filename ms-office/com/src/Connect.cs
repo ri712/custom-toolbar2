@@ -1629,6 +1629,7 @@ namespace CustomToolbar2
                                    "cmdFormatCellsDialog", "fmtBold", "fmtItalic", "fmtUnderline", "fmtAlignLeft", "fmtAlignCenter", "fmtAlignRight", "fmtAlignJustify", "fmtSuper", "fmtSub", "fmtMerge", "cmdRowHeight", "cmdColumnWidth", "mnuBorder", "fontBox", "sizeBox", "Font", "FontSize",
                                    "cmdFontDialog", "cmdParagraphDialog" } },
             { "grpColor", new[] { "__grpColor" } },                 // 颜色组：原生取色器无成员级回调，用哨兵 id 控制整组隐藏
+            { "grpSym", new[] { "__grpSym" } },                     // 符号栏：槽位按钮归符号配置管（GetSymVisible），用哨兵 id 整体隐藏
         };
 
         // 组级可见性：组内成员全部被隐藏时整组消失

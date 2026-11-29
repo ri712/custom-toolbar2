@@ -86,7 +86,7 @@
                名字里的 Licensed 指它随 365 订阅授权可用；永久版 2016 可能没有这个命令。 -->
         </group>
 
-        <group id="grpSym" label="符号栏">
+        <group id="grpSym" label="符号栏" getVisible="IsGroupVisible">
           <button id="symSlot01" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symSlot02" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symSlot03" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>

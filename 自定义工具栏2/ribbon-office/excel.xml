@@ -91,7 +91,7 @@
           <control idMso="CellFillColorPicker" showLabel="true"/>
         </group>
 
-        <group id="grpSym" label="符号栏">
+        <group id="grpSym" label="符号栏" getVisible="IsGroupVisible">
           <button id="symSlot01" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symSlot02" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symSlot03" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
