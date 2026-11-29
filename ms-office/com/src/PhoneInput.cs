@@ -1058,6 +1058,19 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 Margin = new System.Windows.Forms.Padding(0),
                 AutoScroll = true,
             };
+            // 栏间分割线：在每列右边缘画竖线（最后一列不画）——Paint 画线不占布局空间
+            if (c < totalPanels - 1)
+            {
+                int col = c;
+                panel.Paint += (s, e) =>
+                {
+                    int x = e.ClipRectangle.Right - 1;
+                    using (var pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(220, 220, 220)))
+                    {
+                        e.Graphics.DrawLine(pen, x, 0, x, ((System.Windows.Forms.Control)s).ClientSize.Height);
+                    }
+                };
+            }
             foreach (var en in panelEntries[c])
             {
                 bool check = (en.GroupId != null) ? isGroupAllHidden(en.GroupId) : hidden.Contains(en.Id);
