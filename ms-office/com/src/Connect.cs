@@ -1584,15 +1584,44 @@ namespace CustomToolbar2
         // ============ 隐藏按钮功能 ============
         private static readonly HashSet<string> _hiddenCmds = new HashSet<string>();
 
+        // 隐藏状态按宿主隔离：三宿主共用同名 id（cmdFileNew 等），存一个键会互相覆盖
+        private static string HiddenKeyPath
+        {
+            get
+            {
+                string host = (mHost == null) ? "Word" :
+                    (mHost.Kind == HostKind.Excel) ? "Excel" :
+                    (mHost.Kind == HostKind.PowerPoint) ? "PPT" : "Word";
+                return "Software\\VB and VBA Program Settings\\CustomToolbar2\\Hidden\\" + host;
+            }
+        }
+
         private static void LoadHiddenCmds()
         {
             _hiddenCmds.Clear();
             try
             {
-                using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\VB and VBA Program Settings\\CustomToolbar2\\Hidden"))
+                using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(HiddenKeyPath))
                 {
                     if (key == null) { return; }
-                    foreach (var name in key.GetValueNames()) { if (key.GetValue(name) != null) { _hiddenCmds.Add(name); } }
+                    foreach (var name in key.GetValueNames()) { if (name != "__migrated" && key.GetValue(name) != null) { _hiddenCmds.Add(name); } }
+                }
+                // 迁移：若旧版（无宿主子键）有数据且本宿主子键为空，搬过来一次（只搬一次）
+                using (var oldKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\VB and VBA Program Settings\\CustomToolbar2\\Hidden"))
+                using (var newKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(HiddenKeyPath))
+                {
+                    if (oldKey != null && newKey.GetValue("__migrated") == null)
+                    {
+                        foreach (var name in oldKey.GetValueNames())
+                        {
+                            if (name != "__migrated" && oldKey.GetValue(name) != null && newKey.GetValue(name) == null)
+                            {
+                                newKey.SetValue(name, oldKey.GetValue(name));
+                                _hiddenCmds.Add(name);
+                            }
+                        }
+                        newKey.SetValue("__migrated", 1);          // 标记：避免清空后下次又搬旧数据
+                    }
                 }
             }
             catch (Exception ex) { Log("LoadHiddenCmds failed: " + ex.Message); }
@@ -1603,11 +1632,11 @@ namespace CustomToolbar2
             try
             {
                 if (hidden) { _hiddenCmds.Add(id); } else { _hiddenCmds.Remove(id); }
-                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\VB and VBA Program Settings\\CustomToolbar2\\Hidden"))
+                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(HiddenKeyPath))
                 {
                     if (hidden) { key.SetValue(id, 1); } else { key.DeleteValue(id, false); }
                 }
-                Log("SetCmdHidden " + id + "=" + (hidden ? "1" : "0"));
+                Log("SetCmdHidden " + HiddenKeyPath + " " + id + "=" + (hidden ? "1" : "0"));
             }
             catch (Exception ex) { Log("SetCmdHidden failed: " + ex.Message); }
         }
