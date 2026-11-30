@@ -1031,12 +1031,28 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
         int totalPanels = 0;
         var panelEntries = new List<List<Entry>>();             // 每个 Panel 的条目
         var columnGroups = new List<string>();                  // 每列所属组（组边界才画分割线）
+        var noMemberChunk = new List<Entry>();                  // 无成员组（颜色/符号栏）合并到同一列（用户要求）
+
+        Action flushNoMember = () =>
+        {
+            if (noMemberChunk.Count == 0) { return; }
+            panelEntries.Add(new List<Entry>(noMemberChunk));
+            columnGroups.Add(noMemberChunk[0].GroupId);         // 该列组归属取第一个组
+            totalPanels++;
+            noMemberChunk.Clear();
+        };
+
         foreach (var grp in groups)
         {
-            // 每组另起新列（用户要求）：标题+成员按 10 行/列切块
             var chunk = new List<Entry>();
             chunk.Add(new Entry { GroupId = grp.Id, Display = grp.Title });
             foreach (var kv in grp.Members) { chunk.Add(new Entry { Display = "    " + kv.Value, Id = kv.Key }); }
+            if (grp.Members.Count == 0)                          // 颜色/符号栏只有组标题 → 攒到同一列
+            {
+                noMemberChunk.AddRange(chunk);
+                continue;
+            }
+            flushNoMember();                                     // 按组顺序：有成员组之前先冲掉攒的无成员组
             for (int i = 0; i < chunk.Count; i += perCol)
             {
                 var colEntries = new List<Entry>();
@@ -1046,6 +1062,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 totalPanels++;
             }
         }
+        flushNoMember();                                         // 收尾：末尾的无成员组
 
         table.ColumnCount = totalPanels;
         for (int c = 0; c < totalPanels; c++) { table.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F / totalPanels)); }
