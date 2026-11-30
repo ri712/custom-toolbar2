@@ -1071,7 +1071,7 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                     int h = ctl.ClientSize.Height;
                     // 两端渐隐：分段画线，颜色从背景色淡入深灰再淡出到背景色（正弦渐隐）
                     System.Drawing.Color bg = ctl.BackColor.IsEmpty ? System.Drawing.SystemColors.Control : ctl.BackColor;
-                    System.Drawing.Color dark = System.Drawing.Color.FromArgb(160, 160, 160);
+                    System.Drawing.Color dark = System.Drawing.Color.FromArgb(200, 200, 200);   // 中间再淡一点（160→200）
                     int segments = 60;
                     for (int i = 0; i < segments; i++)
                     {
