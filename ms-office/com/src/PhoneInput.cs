@@ -1067,9 +1067,25 @@ internal class HiddenButtonsForm : System.Windows.Forms.Form
                 panel.Paint += (s, e) =>
                 {
                     int x = e.ClipRectangle.Right - 2;
-                    using (var pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(190, 190, 190), 3f))   // 3px 加粗
+                    var ctl = (System.Windows.Forms.Control)s;
+                    int h = ctl.ClientSize.Height;
+                    // 两端渐隐：分段画线，颜色从背景色淡入深灰再淡出到背景色（正弦渐隐）
+                    System.Drawing.Color bg = ctl.BackColor.IsEmpty ? System.Drawing.SystemColors.Control : ctl.BackColor;
+                    System.Drawing.Color dark = System.Drawing.Color.FromArgb(160, 160, 160);
+                    int segments = 60;
+                    for (int i = 0; i < segments; i++)
                     {
-                        e.Graphics.DrawLine(pen, x, 0, x, ((System.Windows.Forms.Control)s).ClientSize.Height);
+                        double t0 = (double)i / segments;
+                        double t1 = (double)(i + 1) / segments;
+                        // 正弦包络：两端 0（背景色）→ 中间 1（深灰）
+                        double fade = System.Math.Sin(System.Math.PI * (t0 + t1) / 2.0);
+                        int r = (int)(bg.R + (dark.R - bg.R) * fade);
+                        int g = (int)(bg.G + (dark.G - bg.G) * fade);
+                        int b = (int)(bg.B + (dark.B - bg.B) * fade);
+                        using (var pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(r, g, b), 3f))
+                        {
+                            e.Graphics.DrawLine(pen, x, (int)(t0 * h), x, (int)(t1 * h) + 1);
+                        }
                     }
                 };
             }
