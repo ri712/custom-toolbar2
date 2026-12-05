@@ -1240,3 +1240,67 @@ internal static class HiddenButtonsDialogHost
         else { _inst.Show(); }
     }
 }
+
+
+// ------------------------------------------------ 中文输入对话框（替换 VB InputBox——按钮文字跟系统区域走，英文系统显示 OK/Cancel）
+internal static class ChineseInputDialog
+{
+    // 返回 null = 用户取消；返回字符串 = 输入内容（可为空）
+    public static string Show(string prompt, string title, string defaultValue, System.IntPtr ownerHwnd)
+    {
+        string result = null;
+        using (var form = new System.Windows.Forms.Form())
+        {
+            form.Text = title;
+            form.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+            form.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+            form.MaximizeBox = false; form.MinimizeBox = false;
+            form.ClientSize = new System.Drawing.Size(360, 116);
+            form.Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
+
+            var lbl = new System.Windows.Forms.Label
+            {
+                Text = prompt, AutoSize = true,
+                Location = new System.Drawing.Point(16, 16),
+            };
+            var tb = new System.Windows.Forms.TextBox
+            {
+                Text = defaultValue ?? "",
+                Location = new System.Drawing.Point(16, 42),
+                Size = new System.Drawing.Size(328, 24),
+            };
+            var ok = new System.Windows.Forms.Button
+            {
+                Text = "确定", DialogResult = System.Windows.Forms.DialogResult.OK,
+                Location = new System.Drawing.Point(196, 80), Size = new System.Drawing.Size(68, 26),
+            };
+            var cancel = new System.Windows.Forms.Button
+            {
+                Text = "取消", DialogResult = System.Windows.Forms.DialogResult.Cancel,
+                Location = new System.Drawing.Point(272, 80), Size = new System.Drawing.Size(68, 26),
+            };
+            form.AcceptButton = ok; form.CancelButton = cancel;
+            form.Controls.AddRange(new System.Windows.Forms.Control[] { lbl, tb, ok, cancel });
+            form.Shown += (s, e) => { tb.Focus(); tb.SelectAll(); };
+
+            System.Windows.Forms.DialogResult dr;
+            var owner = new System.Windows.Forms.IWin32Window[] { null };
+            // 用轻量 IWin32Window 包装宿主句柄（Owner 绑定，Z 序跟随宿主）
+            if (ownerHwnd != System.IntPtr.Zero)
+            {
+                owner[0] = new Win32WindowLite(ownerHwnd);
+                dr = form.ShowDialog(owner[0]);
+            }
+            else { dr = form.ShowDialog(); }
+            if (dr == System.Windows.Forms.DialogResult.OK) { result = tb.Text; }
+        }
+        return result;
+    }
+
+    private sealed class Win32WindowLite : System.Windows.Forms.IWin32Window
+    {
+        private readonly System.IntPtr _h;
+        public Win32WindowLite(System.IntPtr h) { _h = h; }
+        public System.IntPtr Handle { get { return _h; } }
+    }
+}

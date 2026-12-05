@@ -2549,8 +2549,10 @@ namespace CustomToolbar2
                 return;
             }
 
-            string s = Microsoft.VisualBasic.Interaction.InputBox(
-                "请输入要增加的符号（可以一次输入多个字符）：", "增加符号", "");
+            // 用自绘中文对话框替换 VB InputBox（VB 的按钮文字跟系统区域走，英文系统会显示 OK/Cancel）
+            System.IntPtr dlgOwner = (mHost == null) ? System.IntPtr.Zero : mHost.GetActiveHwnd();
+            string s = ChineseInputDialog.Show(
+                "请输入要增加的符号（可以一次输入多个字符）：", "增加符号", "", dlgOwner);
             s = s == null ? "" : s.Trim();
             if (s.Length == 0) { return; }
 
