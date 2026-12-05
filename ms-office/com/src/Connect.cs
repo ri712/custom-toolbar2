@@ -2453,10 +2453,13 @@ namespace CustomToolbar2
 
         private static int SlotIndex(string controlId)
         {
-            if (string.IsNullOrEmpty(controlId) || controlId.Length <= 7) { return 0; }
-            if (!controlId.StartsWith("symSlot", StringComparison.Ordinal)) { return 0; }
+            if (string.IsNullOrEmpty(controlId)) { return 0; }
+            int prefixLen = 0;
+            if (controlId.StartsWith("symSlot", StringComparison.Ordinal)) { prefixLen = 7; }
+            else if (controlId.StartsWith("symPad", StringComparison.Ordinal)) { prefixLen = 6; }
+            if (prefixLen == 0 || controlId.Length <= prefixLen) { return 0; }
             int v;
-            return int.TryParse(controlId.Substring(7), out v) ? v : 0;
+            return int.TryParse(controlId.Substring(prefixLen), out v) ? v : 0;
         }
 
         public string GetSymLabel(Office.IRibbonControl control)
@@ -2471,6 +2474,15 @@ namespace CustomToolbar2
         public bool GetSymVisible(Office.IRibbonControl control)
         {
             return SlotIndex(control.Id) <= List.Count;
+        }
+
+        // 符号栏每行 3 个：符号数不能被 3 整除时，用占位空按钮补满最后一行，
+        // 让「增加/修改/恢复默认」控制按钮另起一行（用户要求，截图对齐）
+        public bool GetSymPadVisible(Office.IRibbonControl control)
+        {
+            int pad = (3 - (List.Count % 3)) % 3;               // 需补的占位个数（0/1/2）
+            int idx = SlotIndex(control.Id);                    // symPad1..3 → 1..3
+            return idx >= 1 && idx <= pad;
         }
 
         public string GetSymAddLabel(Office.IRibbonControl control)

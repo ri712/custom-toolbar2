@@ -115,6 +115,9 @@
           <button id="symSlot40" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symSlot41" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
           <button id="symSlot42" getLabel="GetSymLabel" getVisible="GetSymVisible" onAction="OnPickSym"/>
+          <button id="symPad1" label="" getVisible="GetSymPadVisible" enabled="false"/>
+          <button id="symPad2" label="" getVisible="GetSymPadVisible" enabled="false"/>
+          <button id="symPad3" label="" getVisible="GetSymPadVisible" enabled="false"/>
           <button id="symAdd" getLabel="GetSymAddLabel" onAction="OnSymAdd"/>
           <toggleButton id="symEdit" getLabel="GetSymEditLabel" getPressed="GetSymEditPressed" onAction="OnSymEdit"/>
           <button id="symReset" label="恢复默认" getVisible="GetSymResetVisible" onAction="OnSymReset"/>
