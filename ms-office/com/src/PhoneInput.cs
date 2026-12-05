@@ -1255,7 +1255,7 @@ internal static class ChineseInputDialog
             form.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
             form.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             form.MaximizeBox = false; form.MinimizeBox = false;
-            form.ClientSize = new System.Drawing.Size(360, 116);
+            form.ClientSize = new System.Drawing.Size(448, 116);   // 提示文字较长，360 会截断「字符）」
             form.Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5f);
 
             var lbl = new System.Windows.Forms.Label
@@ -1267,17 +1267,17 @@ internal static class ChineseInputDialog
             {
                 Text = defaultValue ?? "",
                 Location = new System.Drawing.Point(16, 42),
-                Size = new System.Drawing.Size(328, 24),
+                Size = new System.Drawing.Size(416, 24),
             };
             var ok = new System.Windows.Forms.Button
             {
                 Text = "确定", DialogResult = System.Windows.Forms.DialogResult.OK,
-                Location = new System.Drawing.Point(196, 80), Size = new System.Drawing.Size(68, 26),
+                Location = new System.Drawing.Point(284, 80), Size = new System.Drawing.Size(68, 26),
             };
             var cancel = new System.Windows.Forms.Button
             {
                 Text = "取消", DialogResult = System.Windows.Forms.DialogResult.Cancel,
-                Location = new System.Drawing.Point(272, 80), Size = new System.Drawing.Size(68, 26),
+                Location = new System.Drawing.Point(360, 80), Size = new System.Drawing.Size(68, 26),
             };
             form.AcceptButton = ok; form.CancelButton = cancel;
             form.Controls.AddRange(new System.Windows.Forms.Control[] { lbl, tb, ok, cancel });
