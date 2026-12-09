@@ -97,6 +97,7 @@
           <toggleButton id="fmtSub"       label="下标"     getVisible="IsCmdVisible" getPressed="GetFmtPressed" onAction="OnFmtToggle" tag="Subscript"/>
           <toggleButton id="cmdLineSpacing" label="调整行距" getPressed="GetLineSpacingPressed" getVisible="IsCmdVisible" onAction="OnLineSpacing"/>
           <button id="cmdBordersShading" label="边框和底纹" getVisible="IsCmdVisible" onAction="OnBordersShading"/>
+          <button id="cmdClearFormatting" label="清除格式" getVisible="IsCmdVisible" onAction="OnMso" tag="ClearFormatting"/>
           <button id="cmdParagraphDialog" label="段落设置" getVisible="IsCmdVisible" onAction="OnMso" tag="ParagraphDialog"/>
         </group>
 

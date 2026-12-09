@@ -1751,6 +1751,7 @@ namespace CustomToolbar2
                     new KeyValuePair<string, string>("fmtSub", "下标"),
                     new KeyValuePair<string, string>("cmdLineSpacing", "调整行距"),
                     new KeyValuePair<string, string>("cmdBordersShading", "边框和底纹"),
+                    new KeyValuePair<string, string>("cmdClearFormatting", "清除格式"),   // Word 专有：OnMso 转发 ClearFormatting
                     new KeyValuePair<string, string>("cmdParagraphDialog", "段落设置"),
                 };
             return list;
