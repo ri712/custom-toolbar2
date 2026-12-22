@@ -168,7 +168,15 @@ namespace CustomToolbar2
             {
                 var sel = Sel();
                 if (sel == null) { return false; }
-                object v = sel.Value2;                 // 取数值本体，比 .Text 可靠
+                // 单格：读该格；双格：读第一个被选中的格（ActiveCell 即首格）
+                object v;
+                if (sel.Count >= 2)
+                {
+                    Excel.Range first = null;
+                    foreach (Excel.Range area in sel.Areas) { first = area.Cells[1, 1]; break; }
+                    v = (first == null) ? null : first.Value2;
+                }
+                else { v = sel.Value2; }
                 if (v == null) { return false; }
                 return Rmb.TryParse(Convert.ToString(v), out value);
             }
@@ -177,18 +185,47 @@ namespace CustomToolbar2
 
         public override void AppendCapitalAmount(string text)
         {
-            // 写到右邻一格；沿用"模拟输入"而不是 Range.Value2 ——
-            // 程序写入不可撤销、还会清空撤销栈（见 InsertSymbol 的注释）。
+            // 用户新逻辑（2026-12-22）：
+            //   单格 → 大写插到当前格内容最前面，保留原数字；
+            //   双格 → 大写写到第二个被选中的格。
+            // 沿用"模拟输入"而非 Value2 写值（程序写值不可撤销、清空撤销栈）。
             Defer.Run(() =>
             {
                 try
                 {
                     var sel = Sel();
                     if (sel == null) { Fail("请先选中一个单元格。"); return; }
-                    var right = sel.Offset[0, 1];
-                    right.Select();
-                    Typing.TypeUnicode(text);
-                    Connect.Log("AppendCapitalAmount(excel) ok: " + text);
+                    if (sel.Count >= 2)
+                    {
+                        // 双格：把大写写到第二个被选中的格（覆盖其内容）
+                        // 支持 Ctrl 多选（不相邻）与拖选（相邻）——用 Areas 展平取第 2 格
+                        Excel.Range second = null;
+                        int seen = 0;
+                        foreach (Excel.Range area in sel.Areas)
+                        {
+                            foreach (Excel.Range cell in area.Cells)
+                            {
+                                seen++;
+                                if (seen == 2) { second = cell; break; }
+                            }
+                            if (second != null) { break; }
+                        }
+                        if (second == null) { Fail("未能定位第二个单元格。"); return; }
+                        second.Select();
+                        Typing.TypeUnicode(text);
+                        Typing.PressVirtualKey(0x0D);       // Enter 提交
+                        Connect.Log("AppendCapitalAmount(excel) 双格→第二格 ok: " + text);
+                    }
+                    else
+                    {
+                        // 单格：进入编辑态，光标移到最前，输入大写，保留原内容
+                        sel.Select();
+                        Typing.PressVirtualKey(0x73);       // F2 进入单元格编辑
+                        Typing.PressVirtualKey(0x24);       // Home 移到行首
+                        Typing.TypeUnicode(text);
+                        Typing.PressVirtualKey(0x0D);       // Enter 提交
+                        Connect.Log("AppendCapitalAmount(excel) 单格→最前面 ok: " + text);
+                    }
                 }
                 catch (Exception ex) { Connect.Log("AppendCapitalAmount(excel) failed: " + ex.Message); }
             }, 220);
