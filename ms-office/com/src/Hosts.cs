@@ -168,9 +168,11 @@ namespace CustomToolbar2
             {
                 var sel = Sel();
                 if (sel == null) { return false; }
+                // 最多支持两格：选中格数 >2 时不读数字（→ 调用方只显示提示、不做任何写入）
+                if (sel.Count > 2) { return false; }
                 // 数字源：单格取该格；双格取「有数字的格」（不依赖 ActiveCell/选中顺序）
                 Excel.Range source = sel;
-                if (sel.Count >= 2)
+                if (sel.Count == 2)
                 {
                     foreach (Excel.Range area in sel.Areas)
                     {
