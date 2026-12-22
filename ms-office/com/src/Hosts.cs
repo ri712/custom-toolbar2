@@ -219,11 +219,14 @@ namespace CustomToolbar2
                     else
                     {
                         // 单格：进入编辑态，光标移到最前，输入大写，保留原内容
+                        // ⚠️ 整批按键必须合并成一次 SendInput（分散调用宿主会丢键——F2 后 Home/文字被吞）
                         sel.Select();
-                        Typing.PressVirtualKey(0x73);       // F2 进入单元格编辑
-                        Typing.PressVirtualKey(0x24);       // Home 移到行首
-                        Typing.TypeUnicode(text);
-                        Typing.PressVirtualKey(0x0D);       // Enter 提交
+                        var keys = new System.Collections.Generic.List<Typing.INPUT>();
+                        Typing.AppendVirtualKey(keys, 0x73);       // F2 进入单元格编辑
+                        Typing.AppendVirtualKey(keys, 0x24);       // Home 移到行首
+                        Typing.AppendUnicodeText(keys, text);
+                        Typing.AppendVirtualKey(keys, 0x0D);       // Enter 提交
+                        Typing.SendList(keys);                      // 一次原子注入
                         Connect.Log("AppendCapitalAmount(excel) 单格→最前面 ok: " + text);
                     }
                 }
