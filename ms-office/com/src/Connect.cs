@@ -273,7 +273,8 @@ namespace CustomToolbar2
                 {
                     Log("OnCapitalAmount: 选区里没读到数字");
                     HintFocusBridge.FocusDoc = () => { try { if (mHost != null) { mHost.FocusDocument(); } } catch { } };
-                    new HintForm("请先选中一个数字（或包含数字的文字 / 单元格），再点「大写金额」。").Show();
+                    new HintForm("请先选中数字：单个单元格 → 大写金额插入该格最前面（保留原数字）；" +
+                                 "两个单元格（第一个有数字）→ 大写金额写入第二个单元格。").Show();
                     return;
                 }
                 string cn = Rmb.Upper(v);
