@@ -168,11 +168,19 @@ namespace CustomToolbar2
             {
                 var sel = Sel();
                 if (sel == null) { return false; }
-                // 数字源：双格时取 ActiveCell（= 用户第一个选中/点击的格），单格取该格
+                // 数字源：单格取该格；双格取「有数字的格」（不依赖 ActiveCell/选中顺序）
                 Excel.Range source = sel;
                 if (sel.Count >= 2)
                 {
-                    try { source = (Excel.Range)app.ActiveCell; } catch { source = (Excel.Range)sel.Cells[1, 1]; }
+                    foreach (Excel.Range area in sel.Areas)
+                    {
+                        foreach (Excel.Range cell in area.Cells)
+                        {
+                            object cv = cell.Value2;
+                            if (cv != null && Rmb.TryParse(Convert.ToString(cv), out value)) { return true; }
+                        }
+                    }
+                    return false;
                 }
                 object v = source.Value2;
                 if (v == null) { return false; }
@@ -194,23 +202,26 @@ namespace CustomToolbar2
                     if (sel == null) { Fail("请先选中一个单元格。"); return; }
                     if (sel.Count >= 2)
                     {
-                        Excel.Range active = (Excel.Range)app.ActiveCell;
+                        // 目标 = 两格中没有数字的那个（不依赖选中顺序/ActiveCell）
                         Excel.Range target = null;
                         foreach (Excel.Range area in sel.Areas)
                         {
                             foreach (Excel.Range cell in area.Cells)
                             {
-                                if (cell.Address != active.Address) { target = cell; break; }
+                                object cv = cell.Value2;
+                                decimal dummy;
+                                if (cv == null || !Rmb.TryParse(Convert.ToString(cv), out dummy)) { target = cell; break; }
                             }
                             if (target != null) { break; }
                         }
-                        if (target == null) { Fail("未能定位第二个单元格。"); return; }
+                        if (target == null) { target = (Excel.Range)sel.Cells[sel.Count]; }
                         target.Select();
                         // 再延迟一拍：Select 后焦点/活动格切换需要时间，立即注入会打到原格
                         Defer.Run(() =>
                         {
                             try
                             {
+                                Typing.TryFocusGrid();                 // 确保键盘焦点在 Excel 网格
                                 Typing.TypeUnicode(text);
                                 Typing.PressVirtualKey(0x0D);
                                 Connect.Log("AppendCapitalAmount(excel) 双格→第二格 ok: " + text + " addr=" + target.Address);
