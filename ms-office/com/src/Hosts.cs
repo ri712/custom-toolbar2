@@ -239,13 +239,14 @@ namespace CustomToolbar2
                     }
                     else
                     {
-                        // 单格：读出原值，拼成"大写+原值"一次性覆盖输入（可撤销）
+                        // 单格：格式 = 大写（¥原数字），如「人民币壹佰贰拾叁元肆角伍分（¥123.45）」
                         object orig = sel.Value2;
                         string origText = (orig == null) ? "" : Convert.ToString(orig);
+                        string result = text + "（¥" + origText + "）";
                         sel.Select();
-                        Typing.TypeUnicode(text + origText);
+                        Typing.TypeUnicode(result);
                         Typing.PressVirtualKey(0x0D);
-                        Connect.Log("AppendCapitalAmount(excel) 单格→最前面 ok: " + text + " + " + origText);
+                        Connect.Log("AppendCapitalAmount(excel) 单格 ok: " + result);
                     }
                 }
                 catch (Exception ex) { Connect.Log("AppendCapitalAmount(excel) failed: " + ex.Message); }
