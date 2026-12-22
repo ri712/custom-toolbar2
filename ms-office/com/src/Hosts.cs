@@ -168,15 +168,13 @@ namespace CustomToolbar2
             {
                 var sel = Sel();
                 if (sel == null) { return false; }
-                // 单格：读该格；双格：读第一个被选中的格（ActiveCell 即首格）
-                object v;
+                // 数字源：双格时取 ActiveCell（= 用户第一个选中/点击的格），单格取该格
+                Excel.Range source = sel;
                 if (sel.Count >= 2)
                 {
-                    Excel.Range first = null;
-                    foreach (Excel.Range area in sel.Areas) { first = (Excel.Range)area.Cells[1, 1]; break; }
-                    v = (first == null) ? null : first.Value2;
+                    try { source = (Excel.Range)app.ActiveCell; } catch { source = (Excel.Range)sel.Cells[1, 1]; }
                 }
-                else { v = sel.Value2; }
+                object v = source.Value2;
                 if (v == null) { return false; }
                 return Rmb.TryParse(Convert.ToString(v), out value);
             }
@@ -186,9 +184,10 @@ namespace CustomToolbar2
         public override void AppendCapitalAmount(string text)
         {
             // 用户新逻辑（2026-12-22）：
-            //   单格 → 大写插到当前格内容最前面，保留原数字；
-            //   双格 → 大写写到第二个被选中的格。
-            // 沿用"模拟输入"而非 Value2 写值（程序写值不可撤销、清空撤销栈）。
+            //   单格 → "大写 + 原值"整体写入当前格（保留原数字）；
+            //   双格 → 首格数字的大写写到另一格。
+            // 用对象模型 Value2 直接写值（不依赖焦点/选区方向，第二格在上方或左边也生效）。
+            // 代价：程序写值不可撤销（Excel 对象模型固有限制）——优先保证功能正确。
             Defer.Run(() =>
             {
                 try
@@ -197,37 +196,28 @@ namespace CustomToolbar2
                     if (sel == null) { Fail("请先选中一个单元格。"); return; }
                     if (sel.Count >= 2)
                     {
-                        // 双格：把大写写到第二个被选中的格（覆盖其内容）
-                        // 支持 Ctrl 多选（不相邻）与拖选（相邻）——用 Areas 展平取第 2 格
-                        Excel.Range second = null;
-                        int seen = 0;
+                        // 双格：ActiveCell = 首格（数字源），另一格 = 目标
+                        Excel.Range active = (Excel.Range)app.ActiveCell;
+                        Excel.Range target = null;
                         foreach (Excel.Range area in sel.Areas)
                         {
                             foreach (Excel.Range cell in area.Cells)
                             {
-                                seen++;
-                                if (seen == 2) { second = cell; break; }
+                                if (cell.Address != active.Address) { target = cell; break; }
                             }
-                            if (second != null) { break; }
+                            if (target != null) { break; }
                         }
-                        if (second == null) { Fail("未能定位第二个单元格。"); return; }
-                        second.Select();
-                        Typing.TypeUnicode(text);
-                        Typing.PressVirtualKey(0x0D);       // Enter 提交
-                        Connect.Log("AppendCapitalAmount(excel) 双格→第二格 ok: " + text);
+                        if (target == null) { Fail("未能定位第二个单元格。"); return; }
+                        target.Value2 = text;
+                        Connect.Log("AppendCapitalAmount(excel) 双格→第二格 ok: " + text + " addr=" + target.Address);
                     }
                     else
                     {
-                        // 单格：进入编辑态，光标移到最前，输入大写，保留原内容
-                        // ⚠️ 整批按键必须合并成一次 SendInput（分散调用宿主会丢键——F2 后 Home/文字被吞）
-                        sel.Select();
-                        var keys = new System.Collections.Generic.List<Typing.INPUT>();
-                        Typing.AppendVirtualKey(keys, 0x73);       // F2 进入单元格编辑
-                        Typing.AppendVirtualKey(keys, 0x24);       // Home 移到行首
-                        Typing.AppendUnicodeText(keys, text);
-                        Typing.AppendVirtualKey(keys, 0x0D);       // Enter 提交
-                        Typing.SendList(keys);                      // 一次原子注入
-                        Connect.Log("AppendCapitalAmount(excel) 单格→最前面 ok: " + text);
+                        // 单格：大写 + 原值 整体写回（原数字保留）
+                        object orig = sel.Value2;
+                        string origText = (orig == null) ? "" : Convert.ToString(orig);
+                        sel.Value2 = text + origText;
+                        Connect.Log("AppendCapitalAmount(excel) 单格→最前面 ok: " + text + " + " + origText);
                     }
                 }
                 catch (Exception ex) { Connect.Log("AppendCapitalAmount(excel) failed: " + ex.Message); }
