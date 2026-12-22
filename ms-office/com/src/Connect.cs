@@ -273,7 +273,7 @@ namespace CustomToolbar2
                 {
                     Log("OnCapitalAmount: 选区里没读到数字");
                     HintFocusBridge.FocusDoc = () => { try { if (mHost != null) { mHost.FocusDocument(); } } catch { } };
-                    new HintForm("请先选中数字（单格：插到该格最前；双格：写到第二格）。").Show();
+                    new HintForm("选中数字格：单格 → 大写插到最前；双格 → 写到无数字的格。").Show();
                     return;
                 }
                 string cn = Rmb.Upper(v);
