@@ -695,8 +695,8 @@ namespace CustomToolbar2
                     {
                         try
                         {
-                            Typing.PressCombo2(0x11, 0x10, 0x43);   // Ctrl+Shift+C 复制格式
-                            Log("OnFormatPainter: 已复制格式 (Ctrl+Shift+C)");
+                            Typing.PressCombo2(0x11, 0x12, 0x43);   // Ctrl+Alt+C 复制格式（Word 2024+）
+                            Log("OnFormatPainter: 已复制格式 (Ctrl+Alt+C)");
                         }
                         catch (Exception ex) { Log("painter copy failed: " + ex.Message); }
                     }, 220);
@@ -727,8 +727,8 @@ namespace CustomToolbar2
                         if (!mPainterSticky) { return; }
                         try
                         {
-                            Typing.PressCombo2(0x11, 0x10, 0x56);       // Ctrl+Shift+V 粘贴格式
-                            Log("OnFormatPainter: 连续模式 → 已粘贴格式 (Ctrl+Shift+V)");
+                            Typing.PressCombo2(0x11, 0x12, 0x56);       // Ctrl+Alt+V 粘贴格式（Word 2024+）
+                            Log("OnFormatPainter: 连续模式 → 已粘贴格式 (Ctrl+Alt+V)");
                         }
                         catch (Exception ex) { Log("painter apply failed: " + ex.Message); }
                     };
