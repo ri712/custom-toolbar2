@@ -678,19 +678,30 @@ namespace CustomToolbar2
             {
                 if (mHost == null || mHost.Bars == null) { Log("OnFormatPainter: 无 CommandBars"); return; }
 
-                // 单击即进入连续模式（Ribbon 自定义按钮拿不到双击消息——实测双击只触发一次 onAction）
-                // 取消方式：右键任意位置（MouseHookProc）或再点按钮 Toggle
+                // 模拟按键实现连续格式刷：点按钮 = Ctrl+Shift+C 取格式（存 Word 缓存），
+                // 之后用户选目标 → 选区稳定后 Ctrl+Shift+V 反复粘贴格式。
+                // 取消方式：右键任意位置（MouseHookProc）或再点按钮 Toggle。
                 mPainterSticky = !mPainterSticky;
                 Log("OnFormatPainter: 点击 → 连续模式 " + (mPainterSticky ? "ON" : "OFF"));
                 if (!mPainterSticky)
                 {
-                    Typing.PressVirtualKey(0x1B);                    // Esc 关掉原生格式刷
+                    if (_painterApplyTimer != null) { _painterApplyTimer.Stop(); }
+                    Typing.PressVirtualKey(0x1B);                    // Esc
                 }
                 else
                 {
-                    mHost.Bars.ExecuteMso("FormatPainter");
+                    // 延迟一拍：让回调返回、焦点从 Ribbon 回到文档后，再注入 Ctrl+Shift+C
+                    Defer.Run(() =>
+                    {
+                        try
+                        {
+                            Typing.PressCombo2(0x11, 0x10, 0x43);   // Ctrl+Shift+C 复制格式
+                            Log("OnFormatPainter: 已复制格式 (Ctrl+Shift+C)");
+                        }
+                        catch (Exception ex) { Log("painter copy failed: " + ex.Message); }
+                    }, 220);
                 }
-                Log("OnFormatPainter: 已调用  连续=" + mPainterSticky);
+                Log("OnFormatPainter: 连续=" + mPainterSticky);
             }
             catch (Exception ex) { Log("OnFormatPainter failed: " + ex.Message); }
             RefreshFmtState();
@@ -698,24 +709,32 @@ namespace CustomToolbar2
 
         // 连续模式下：每次选区变化后，如果刷子已经自动结束，就重新激活一次。
         // ⚠️ 必须在刷子**已经关掉**时才重新激活 —— 否则会把正在用的刷子关掉。
+        // 连续格式刷：选区稳定后模拟 Ctrl+Shift+V（粘贴格式）——格式源由点按钮时的
+        // Ctrl+Shift+C 存在 Word 内部缓存，可反复粘贴（等价原生双击连续模式）。
+        // 用防抖定时器：用户拖动选区时会多次触发选区事件，只在"停下来"后应用一次。
+        private static System.Windows.Forms.Timer _painterApplyTimer;
         private void RearmPainterIfSticky()
         {
             if (!mPainterSticky || mHost == null || mHost.Bars == null) { return; }
             try
             {
-                if (Convert.ToBoolean(mHost.Bars.GetPressedMso("FormatPainter"))) { return; }  // 还开着
-                // 延后一点：选区变化回调里立刻 ExecutMso 容易和宿主抢状态
-                Defer.Run(() =>
+                if (_painterApplyTimer == null)
                 {
-                    try
+                    _painterApplyTimer = new System.Windows.Forms.Timer { Interval = 260 };
+                    _painterApplyTimer.Tick += (s, e) =>
                     {
+                        _painterApplyTimer.Stop();
                         if (!mPainterSticky) { return; }
-                        if (Convert.ToBoolean(mHost.Bars.GetPressedMso("FormatPainter"))) { return; }
-                        mHost.Bars.ExecuteMso("FormatPainter");
-                        Log("OnFormatPainter: 连续模式 → 已重新激活");
-                    }
-                    catch (Exception ex) { Log("Rearm failed: " + ex.Message); }
-                }, 120);
+                        try
+                        {
+                            Typing.PressCombo2(0x11, 0x10, 0x56);       // Ctrl+Shift+V 粘贴格式
+                            Log("OnFormatPainter: 连续模式 → 已粘贴格式 (Ctrl+Shift+V)");
+                        }
+                        catch (Exception ex) { Log("painter apply failed: " + ex.Message); }
+                    };
+                }
+                _painterApplyTimer.Stop();                              // 防抖：重新计时
+                _painterApplyTimer.Start();
             }
             catch { }
         }
@@ -861,6 +880,7 @@ namespace CustomToolbar2
                 {
                     // 右键取消连续格式刷（不吞消息——右键菜单照常弹出）
                     mPainterSticky = false;
+                    if (_painterApplyTimer != null) { _painterApplyTimer.Stop(); }
                     try { if (_instance != null && _instance.mHost != null && _instance.mHost.Bars != null) { Typing.PressVirtualKey(0x1B); } } catch { }  // Esc
                     Log("OnFormatPainter: 右键 → 连续模式 OFF");
                     try { if (_instance != null && _instance.mRibbon != null) { _instance.mRibbon.InvalidateControl("cmdFormatPainter"); } } catch { }
