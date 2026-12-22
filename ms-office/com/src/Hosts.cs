@@ -173,7 +173,7 @@ namespace CustomToolbar2
                 if (sel.Count >= 2)
                 {
                     Excel.Range first = null;
-                    foreach (Excel.Range area in sel.Areas) { first = area.Cells[1, 1]; break; }
+                    foreach (Excel.Range area in sel.Areas) { first = (Excel.Range)area.Cells[1, 1]; break; }
                     v = (first == null) ? null : first.Value2;
                 }
                 else { v = sel.Value2; }
