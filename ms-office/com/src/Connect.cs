@@ -41,6 +41,8 @@ namespace CustomToolbar2
         internal const string BuildTag = "2026-10-24 15:28 print-preview";
         private HostAdapter mHost;
         private Office.IRibbonUI mRibbon;
+        private static Connect _instance;                            // 静态钩子回调用（访问实例字段）
+        private static bool mPainterSticky;                          // 静态（鼠标钩子与按钮回调共用）
 
         // 符号栏
         private List<string> mList;
@@ -83,7 +85,7 @@ namespace CustomToolbar2
         private bool mFmtEntryLogged;
         // 格式刷"连续模式"（模拟原生双击保持）
         private DateTime mPainterClickAt = DateTime.MinValue;
-        private bool mPainterSticky;
+        // mPainterSticky 已移到上方静态字段
         // 字体/字号下拉标签的缓存（只在值真变了才 Invalidate，避免闪烁）
         private string mLastFont;
         private double mLastSize = -1;
@@ -114,11 +116,13 @@ namespace CustomToolbar2
             try
             {
                 mHost = CreateAdapter(Application);
+                _instance = this;
                 _hiddenHostKind = (mHost == null) ? HostKind.Word : mHost.Kind;
                 Log("=== DLL 版本: " + BuildTag + " ===");
                 Log("OnConnection host=" + (mHost == null ? "unknown" : mHost.Kind.ToString()));
                 if (mHost != null) { mHost.HookEvents(OnHostSelectionChanged); }
                 StartUndoTimer();
+                InstallMouseHook();
             }
             catch (Exception ex) { Log("OnConnection failed: " + ex.Message); }
         }
@@ -126,7 +130,9 @@ namespace CustomToolbar2
         public void OnDisconnection(ext_DisconnectMode RemoveMode, ref Array custom)
         {
             StopUndoTimer();
-            mHost = null; mRibbon = null;
+            UninstallMouseHook();
+            mPainterSticky = false;
+            mHost = null; mRibbon = null; _instance = null;
             Log("OnDisconnection");
         }
 
@@ -672,24 +678,19 @@ namespace CustomToolbar2
             {
                 if (mHost == null || mHost.Bars == null) { Log("OnFormatPainter: 无 CommandBars"); return; }
 
-                // 双击判定：两次点击间隔 ≤450ms
-                DateTime now = DateTime.Now;
-                bool isDouble = (now - mPainterClickAt).TotalMilliseconds <= 450;
-                mPainterClickAt = now;
-
-                if (isDouble)
+                // 单击即进入连续模式（Ribbon 自定义按钮拿不到双击消息——实测双击只触发一次 onAction）
+                // 取消方式：右键任意位置（MouseHookProc）或再点按钮 Toggle
+                mPainterSticky = !mPainterSticky;
+                Log("OnFormatPainter: 点击 → 连续模式 " + (mPainterSticky ? "ON" : "OFF"));
+                if (!mPainterSticky)
                 {
-                    mPainterSticky = true;
-                    Log("OnFormatPainter: 双击 → 连续模式 ON");
+                    Typing.PressVirtualKey(0x1B);                    // Esc 关掉原生格式刷
                 }
-                else if (mPainterSticky)
+                else
                 {
-                    mPainterSticky = false;
-                    Log("OnFormatPainter: 单击 → 连续模式 OFF");
+                    mHost.Bars.ExecuteMso("FormatPainter");
                 }
-
-                mHost.Bars.ExecuteMso("FormatPainter");
-                Log("OnFormatPainter: ExecuteMso(FormatPainter) 已调用  连续=" + mPainterSticky);
+                Log("OnFormatPainter: 已调用  连续=" + mPainterSticky);
             }
             catch (Exception ex) { Log("OnFormatPainter failed: " + ex.Message); }
             RefreshFmtState();
@@ -835,6 +836,64 @@ namespace CustomToolbar2
         private static extern bool GetCursorPos(out POINT lpPoint);
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
+
+        // WH_MOUSE_LL 钩子：连续格式刷模式下，右键任意位置取消（原生靠 Esc，这里更顺手）
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
+        private static extern IntPtr GetModuleHandle(string lpModuleName);
+
+        private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+        private static LowLevelMouseProc _mouseProc;
+        private static IntPtr _mouseHook = IntPtr.Zero;
+        private const int WH_MOUSE_LL = 14;
+        private const int WM_RBUTTONDOWN = 0x0204;
+
+        private static IntPtr MouseHookProc(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            try
+            {
+                if (nCode >= 0 && wParam == (IntPtr)WM_RBUTTONDOWN && mPainterSticky)
+                {
+                    // 右键取消连续格式刷（不吞消息——右键菜单照常弹出）
+                    mPainterSticky = false;
+                    try { if (_instance != null && _instance.mHost != null && _instance.mHost.Bars != null) { Typing.PressVirtualKey(0x1B); } } catch { }  // Esc
+                    Log("OnFormatPainter: 右键 → 连续模式 OFF");
+                    try { if (_instance != null && _instance.mRibbon != null) { _instance.mRibbon.InvalidateControl("cmdFormatPainter"); } } catch { }
+                }
+            }
+            catch { }
+            return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+        }
+
+        private static void InstallMouseHook()
+        {
+            try
+            {
+                if (_mouseHook != IntPtr.Zero) { return; }
+                _mouseProc = new LowLevelMouseProc(MouseHookProc);
+                using (var mod = System.Diagnostics.Process.GetCurrentProcess().MainModule)
+                {
+                    _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, GetModuleHandle(mod.ModuleName), 0);
+                }
+                Log("mouse hook installed for painter cancel");
+            }
+            catch (Exception ex) { Log("InstallMouseHook failed: " + ex.Message); }
+        }
+
+        private static void UninstallMouseHook()
+        {
+            try
+            {
+                if (_mouseHook != IntPtr.Zero) { UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
+                _mouseProc = null;
+            }
+            catch { }
+        }
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         private struct POINT { public int X; public int Y; }
