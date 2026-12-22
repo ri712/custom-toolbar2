@@ -170,19 +170,25 @@ namespace CustomToolbar2
                 if (sel == null) { return false; }
                 // 最多支持两格：选中格数 >2 时不读数字（→ 调用方只显示提示、不做任何写入）
                 if (sel.Count > 2) { return false; }
-                // 数字源：单格取该格；双格取「有数字的格」（不依赖 ActiveCell/选中顺序）
+                // 双格：必须恰好一个有数字（另一个无数字=目标）；两格都有数字 → 无效
                 Excel.Range source = sel;
                 if (sel.Count == 2)
                 {
+                    int numberCount = 0;
                     foreach (Excel.Range area in sel.Areas)
                     {
                         foreach (Excel.Range cell in area.Cells)
                         {
                             object cv = cell.Value2;
-                            if (cv != null && Rmb.TryParse(Convert.ToString(cv), out value)) { return true; }
+                            decimal tmp;
+                            if (cv != null && Rmb.TryParse(Convert.ToString(cv), out tmp))
+                            {
+                                numberCount++;
+                                value = tmp;                        // 记住唯一的数字格
+                            }
                         }
                     }
-                    return false;
+                    return numberCount == 1;                       // 两格都有数字 → false（只提示不写入）
                 }
                 object v = source.Value2;
                 if (v == null) { return false; }
