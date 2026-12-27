@@ -38,6 +38,14 @@ namespace CustomToolbar2
         public virtual bool GetLineSpacing(out int rule, out double value) { rule = 0; value = 0; return false; }
         public virtual void ApplyLineSpacing(int rule, double value) { }
 
+        // 连续格式刷（Word）：选区标识 + 复制/粘贴格式。
+        // 直接调用 Selection.CopyFormat / PasteFormat，等价于 Word 2024 的
+        // Ctrl+Alt+C / Ctrl+Alt+V（命令 CopyFormat / PasteFormat），不依赖焦点和键盘布局。
+        public virtual string GetSelectionKey() { return ""; }
+        public virtual bool HasSelectedText() { return false; }
+        public virtual bool CopyFormatForPainter() { return false; }
+        public virtual bool PasteFormatForPainter() { return false; }
+
         // 把焦点移回文档编辑区（浮窗关闭后调用——点击工具栏关闭浮窗时焦点停在 ribbon）
         public virtual void FocusDocument() { }
 
@@ -763,6 +771,32 @@ namespace CustomToolbar2
         {
             try { app.Selection.Font.Size = (float)pt; }
             catch (Exception ex) { Fail("设置字号失败：\n\n" + ex.Message); }
+        }
+
+        // 连续格式刷：选区坐标（用于判断用户是否换了新的目标区域）
+        public override string GetSelectionKey()
+        {
+            try { var s = app.Selection; return s.Start.ToString() + ":" + s.End.ToString(); }
+            catch { return ""; }
+        }
+        public override bool HasSelectedText()
+        {
+            try
+            {
+                var s = app.Selection;
+                return s.Start != s.End && !string.IsNullOrEmpty(s.Text);
+            }
+            catch { return false; }
+        }
+        public override bool CopyFormatForPainter()
+        {
+            try { app.Selection.CopyFormat(); return true; }
+            catch (Exception ex) { Connect.Log("CopyFormatForPainter failed: " + ex.Message); return false; }
+        }
+        public override bool PasteFormatForPainter()
+        {
+            try { app.Selection.PasteFormat(); return true; }
+            catch (Exception ex) { Connect.Log("PasteFormatForPainter failed: " + ex.Message); return false; }
         }
         public override bool IsDirty()
         {
