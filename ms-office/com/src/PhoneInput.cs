@@ -151,7 +151,16 @@ namespace CustomToolbar2
                         qr2 = RenderQr(data.ModuleMatrix, 6);
                     }
                     PhoneInputForm f2 = _form;
-                    if (f2 != null && !f2.IsDisposed) { f2.RefreshQr(url2, qr2); }
+                    if (f2 != null && !f2.IsDisposed)
+                    {
+                        f2.RefreshQr(url2, qr2);
+                    }
+                    else
+                    {
+                        // 窗口已被销毁过（如点了「关闭并停止服务」）→ 重建窗口再显示，
+                        // 否则 ActivateForm 找不到可用窗口，二维码弹不出来。
+                        BindForm(new PhoneInputForm(ip2, _port, _token, accent, qr2, _anchor));
+                    }
                     ActivateForm();
                     Connect.Log("phone token rotated: " + _token + " (service reused)");
                     return null;
@@ -248,6 +257,7 @@ namespace CustomToolbar2
         {
             _running = false;
             try { _listener.Stop(); } catch { }
+            _form = null;   // 窗口随之销毁：下次 Start 走完整重建（新端口/新线程/新窗口）
         }
 
         internal static void SetAnchor(Point p) { _anchor = p; }
@@ -657,7 +667,13 @@ namespace CustomToolbar2
             Button closeBtn = new Button();
             closeBtn.Text = "关闭并停止服务";
             closeBtn.SetBounds(16, 348, 328, 36);
-            closeBtn.Click += new EventHandler(delegate(object s, EventArgs e) { Close(); });
+            closeBtn.Click += new EventHandler(delegate(object s, EventArgs e)
+            {
+                // 按钮写着「关闭并停止服务」，必须真停服务：否则 _running 仍为 true，
+                // 下次 Start 进"复用服务"分支，而旧窗口已销毁 → 二维码窗口再也弹不出来。
+                try { PhoneInput.Stop(); } catch { }
+                Close();
+            });
             Controls.Add(closeBtn);
 
             // 无边框窗口的拖动：按住窗体空白处即可移动

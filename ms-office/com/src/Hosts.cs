@@ -43,8 +43,10 @@ namespace CustomToolbar2
         // Ctrl+Alt+C / Ctrl+Alt+V（命令 CopyFormat / PasteFormat），不依赖焦点和键盘布局。
         public virtual string GetSelectionKey() { return ""; }
         public virtual bool HasSelectedText() { return false; }
+        public virtual bool SupportsPainter() { return false; }
         public virtual bool CopyFormatForPainter() { return false; }
         public virtual bool PasteFormatForPainter() { return false; }
+        public virtual void EndPainter() { }
 
         // 把焦点移回文档编辑区（浮窗关闭后调用——点击工具栏关闭浮窗时焦点停在 ribbon）
         public virtual void FocusDocument() { }
@@ -135,6 +137,56 @@ namespace CustomToolbar2
             catch (Exception ex) { Connect.Log("FocusDocument(excel) failed: " + ex.Message); }
         }
         internal Excel.Application App { get { return app; } }   // 手机换格检测用
+
+        // ---- 连续格式刷（与 Word 同一套操作方式）----
+        // 一次 Range.Copy() + 反复 PasteSpecial(xlPasteFormats)：完整复制字体/填充/
+        // 边框/数字格式等，且可连续对多个目标粘贴（实测验证）。
+        private Excel.Range _painterSrc;
+
+        public override bool SupportsPainter() { return true; }
+        public override string GetSelectionKey()
+        {
+            try
+            {
+                var r = Sel();
+                if (r == null) { return ""; }
+                string sheet = r.Worksheet == null ? "" : r.Worksheet.Name;
+                return sheet + "!" + r.Address;
+            }
+            catch { return ""; }
+        }
+        public override bool HasSelectedText()
+        {
+            try { return Sel() != null; }
+            catch { return false; }
+        }
+        public override bool CopyFormatForPainter()
+        {
+            try
+            {
+                var r = Sel();
+                if (r == null) { return false; }
+                _painterSrc = r;
+                r.Copy();
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("ExcelHost.CopyFormatForPainter failed: " + ex.Message); return false; }
+        }
+        public override bool PasteFormatForPainter()
+        {
+            try
+            {
+                var target = Sel();
+                if (target == null || _painterSrc == null) { return false; }
+                target.PasteSpecial(Excel.XlPasteType.xlPasteFormats);
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("ExcelHost.PasteFormatForPainter failed: " + ex.Message); return false; }
+        }
+        public override void EndPainter()
+        {
+            try { _painterSrc = null; app.CutCopyMode = (Excel.XlCutCopyMode)0; } catch { }
+        }
 
         public ExcelHost(Excel.Application a) { app = a; Kind = HostKind.Excel; }
         public override bool IsSheet { get { return true; } }
@@ -788,6 +840,7 @@ namespace CustomToolbar2
             }
             catch { return false; }
         }
+        public override bool SupportsPainter() { return true; }
         public override bool CopyFormatForPainter()
         {
             try { app.Selection.CopyFormat(); return true; }
@@ -1059,6 +1112,166 @@ namespace CustomToolbar2
             catch (Exception ex) { Connect.Log("FocusDocument(ppt) failed: " + ex.Message); }
         }
         internal Ppt.Application App { get { return app; } }   // 手机选区探测用
+
+        // ---- 连续格式刷（与 Word 同一套操作方式）----
+        // PPT 没有 Selection.CopyFormat/PasteFormat，也没有对应 idMso 命令；
+        // 实测 Ctrl+Alt+C/V 注入在微软 PPT 里无效、在 WPS 演示里还会触发截图。
+        // 改为对象模型：文本选区记录字体/段落属性，形状选区用原生 Shape.PickUp()/Apply()。
+        private bool _painterHasText;
+        private PptTextFmt _painterText;
+        private bool _painterHasShape;
+
+        private struct PptTextFmt
+        {
+            public bool Valid;
+            public string Name, NameFarEast;
+            public bool HasSize; public float Size;
+            public bool HasBold; public int Bold;
+            public bool HasItalic; public int Italic;
+            public bool HasUnderline; public int Underline;
+            public bool HasRgb; public int Rgb;
+            public bool HasAlign; public int Alignment;
+        }
+
+        private static PptTextFmt ReadTextFmt(Ppt.TextRange tr)
+        {
+            var f = new PptTextFmt();
+            if (tr == null) { return f; }
+            f.Valid = true;
+            try { f.Name = tr.Font.Name; } catch { }
+            try { f.NameFarEast = tr.Font.NameFarEast; } catch { }
+            try { f.Size = tr.Font.Size; f.HasSize = true; } catch { }
+            try { f.Bold = Convert.ToInt32(tr.Font.Bold); f.HasBold = true; } catch { }
+            try { f.Italic = Convert.ToInt32(tr.Font.Italic); f.HasItalic = true; } catch { }
+            try { f.Underline = Convert.ToInt32(tr.Font.Underline); f.HasUnderline = true; } catch { }
+            try { f.Rgb = tr.Font.Color.RGB; f.HasRgb = true; } catch { }
+            try { f.Alignment = Convert.ToInt32(tr.ParagraphFormat.Alignment); f.HasAlign = true; } catch { }
+            return f;
+        }
+
+        private static void ApplyTextFmt(Ppt.TextRange tr, PptTextFmt f)
+        {
+            if (tr == null || !f.Valid) { return; }
+            try { if (!string.IsNullOrEmpty(f.Name)) { tr.Font.Name = f.Name; } } catch { }
+            try { if (!string.IsNullOrEmpty(f.NameFarEast)) { tr.Font.NameFarEast = f.NameFarEast; } } catch { }
+            try { if (f.HasSize) { tr.Font.Size = f.Size; } } catch { }
+            try { if (f.HasBold) { tr.Font.Bold = (Office.MsoTriState)f.Bold; } } catch { }
+            try { if (f.HasItalic) { tr.Font.Italic = (Office.MsoTriState)f.Italic; } } catch { }
+            try { if (f.HasUnderline) { tr.Font.Underline = (Office.MsoTriState)f.Underline; } } catch { }
+            try { if (f.HasRgb) { tr.Font.Color.RGB = f.Rgb; } } catch { }
+            try { if (f.HasAlign) { tr.ParagraphFormat.Alignment = (Ppt.PpParagraphAlignment)f.Alignment; } } catch { }
+        }
+
+        public override bool SupportsPainter() { return true; }
+        public override string GetSelectionKey()
+        {
+            try
+            {
+                var sel = app.ActiveWindow.Selection;
+                if (sel == null) { return ""; }
+                string shapeName = "";
+                try { shapeName = sel.ShapeRange.Name; } catch { }
+                try
+                {
+                    var tr = sel.TextRange;
+                    return shapeName + ":T" + tr.Start + ":" + tr.Length;
+                }
+                catch { }
+                try { return "S" + shapeName + ":" + sel.ShapeRange.Count; }
+                catch { return ""; }
+            }
+            catch { return ""; }
+        }
+        public override bool HasSelectedText()
+        {
+            try
+            {
+                var sel = app.ActiveWindow.Selection;
+                if (sel == null) { return false; }
+                try
+                {
+                    var tr = sel.TextRange;
+                    if (tr.Length > 0 && !string.IsNullOrEmpty(tr.Text)) { return true; }
+                }
+                catch { }
+                try { return sel.ShapeRange != null && sel.ShapeRange.Count > 0; }
+                catch { return false; }
+            }
+            catch { return false; }
+        }
+        public override bool CopyFormatForPainter()
+        {
+            try
+            {
+                var sel = app.ActiveWindow.Selection;
+                if (sel == null) { return false; }
+                _painterHasText = false;
+                _painterHasShape = false;
+
+                // 1) 文本选区：记录字体 / 段落属性
+                try
+                {
+                    var tr = sel.TextRange;
+                    if (tr != null && tr.Length > 0)
+                    {
+                        PptTextFmt f = ReadTextFmt(tr);
+                        if (f.Valid) { _painterText = f; _painterHasText = true; }
+                    }
+                }
+                catch { }
+
+                // 2) 形状选区：原生 PickUp（等价"拾取形状格式"：填充/线条/阴影/文字）
+                try
+                {
+                    var sr = sel.ShapeRange;
+                    if (sr != null && sr.Count > 0)
+                    {
+                        sr[1].PickUp();
+                        _painterHasShape = true;
+                    }
+                }
+                catch { }
+
+                Connect.Log("PptHost.CopyFormatForPainter: text=" + _painterHasText + " shape=" + _painterHasShape);
+                return _painterHasText || _painterHasShape;
+            }
+            catch (Exception ex) { Connect.Log("PptHost.CopyFormatForPainter failed: " + ex.Message); return false; }
+        }
+        public override bool PasteFormatForPainter()
+        {
+            try
+            {
+                var sel = app.ActiveWindow.Selection;
+                if (sel == null) { return false; }
+                bool any = false;
+
+                if (_painterHasText)
+                {
+                    try
+                    {
+                        var tr = sel.TextRange;
+                        if (tr != null) { ApplyTextFmt(tr, _painterText); any = true; }
+                    }
+                    catch { }
+                }
+                if (_painterHasShape)
+                {
+                    try
+                    {
+                        var sr = sel.ShapeRange;
+                        if (sr != null && sr.Count > 0) { sr.Apply(); any = true; }
+                    }
+                    catch { }
+                }
+                return any;
+            }
+            catch (Exception ex) { Connect.Log("PptHost.PasteFormatForPainter failed: " + ex.Message); return false; }
+        }
+        public override void EndPainter()
+        {
+            _painterHasText = false;
+            _painterHasShape = false;
+        }
         // 会话内图片层叠状态：每张在前一张基础上往右下偏移一点（用户指定的层叠模式）
         private float _pptLastLeft = float.MinValue;      // 上一张图位置（MinValue=无图）
         private float _pptLastTop;

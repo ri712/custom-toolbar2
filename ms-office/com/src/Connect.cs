@@ -133,9 +133,11 @@ namespace CustomToolbar2
                 Log("=== DLL 版本: " + BuildTag + " ===");
                 Log("OnConnection host=" + (mHost == null ? "unknown" : mHost.Kind.ToString()));
                 if (mHost != null) { mHost.HookEvents(OnHostSelectionChanged); }
-            StartUndoTimer();
-            InstallMouseHook();
-            InstallKeyboardHook();
+                StartUndoTimer();
+                // ⚠️ 全局 WH_MOUSE_LL / WH_KEYBOARD_LL 钩子不常驻：常驻会让系统每次鼠标移动
+                //    都回调进本进程（.NET 侧 JIT/GC 一忙就拖慢鼠标，启动期尤其明显——
+                //    用户反馈"启动三件套时晃鼠标卡顿，禁用加载项消失"）。
+                //    改成只在连续格式刷激活期间按需安装（见 OnFormatPainter）。
             }
             catch (Exception ex) { Log("OnConnection failed: " + ex.Message); }
         }
@@ -144,6 +146,7 @@ namespace CustomToolbar2
         {
             StopUndoTimer();
             StopPainterWatch();
+            try { if (mHost != null) { mHost.EndPainter(); } } catch { }
             UninstallMouseHook();
             UninstallKeyboardHook();
             mPainterSticky = false;
@@ -690,22 +693,26 @@ namespace CustomToolbar2
             OnFormatPainter(control);
         }
 
-        // 连续格式刷（Word）：
-        //   Word 2024 的 CopyFormat / PasteFormat 命令对应快捷键 Ctrl+Alt+C / Ctrl+Alt+V，
-        //   但自定义 Ribbon <button> 双击只触发一次 onAction，所以做成
-        //   「点一下进入连续模式 → 反复选目标自动刷 → 右键 / 再点退出」。
-        //   直接调 Selection.CopyFormat() / PasteFormat()，与命令完全等价且不依赖焦点。
+        // 连续格式刷（Word / Excel / PowerPoint 三宿主操作方式一致）：
+        //   点一下进入连续模式 → 反复选目标、松左键后稍停自动刷 → 右键 / 再点 / 撤销退出。
+        //   底层按宿主各自实现：Word=CopyFormat/PasteFormat，Excel=Copy+PasteSpecial(xlPasteFormats)，
+        //   PPT=文本属性快照 + Shape.PickUp()/Apply()。
         public void OnFormatPainter(Office.IRibbonControl control)
         {
             try
             {
                 if (mHost == null || mHost.Bars == null) { Log("OnFormatPainter: 无 CommandBars"); return; }
-
-                // 只有选中了文字才允许激活连续格式刷（光标折叠时点按钮不激活）
-                bool turningOn = !mPainterSticky;
-                if (turningOn && mHost is WordHost && !mHost.HasSelectedText())
+                if (!mHost.SupportsPainter())
                 {
-                    Log("OnFormatPainter: 未选中文字，不激活");
+                    mHost.Bars.ExecuteMso("FormatPainter");
+                    return;
+                }
+
+                // 只有选中了格式源（Word 文字 / Excel 单元格 / PPT 文本或形状）才允许激活
+                bool turningOn = !mPainterSticky;
+                if (turningOn && !mHost.HasSelectedText())
+                {
+                    Log("OnFormatPainter: 未选中格式源，不激活");
                     try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdFormatPainter"); } } catch { }
                     return;
                 }
@@ -715,21 +722,20 @@ namespace CustomToolbar2
                 if (!mPainterSticky)
                 {
                     StopPainterWatch();
+                    mHost.EndPainter();
+                    UninstallMouseHook();
+                    UninstallKeyboardHook();
                     Typing.PressVirtualKey(0x1B);                    // Esc
                 }
-                else if (mHost is WordHost)
+                else
                 {
+                    // 只在连续模式期间安装全局鼠标/键盘钩子（右键/撤销取消用），
+                    // 退出后立刻卸载，平时系统鼠标输入不经过本进程。
+                    InstallMouseHook();
+                    InstallKeyboardHook();
+                    // 三宿主都走对象模型（Word CopyFormat / Excel Copy+PasteSpecial / PPT 属性+PickUp）
                     bool ok = mHost.CopyFormatForPainter();
-                    if (!ok)
-                    {
-                        // 极端情况对象模型不可用，回退到快捷键（Word 2024: Ctrl+Alt+C）
-                        Defer.Run(() =>
-                        {
-                            try { Typing.PressCombo2(0x11, 0x12, 0x43); }
-                            catch (Exception ex) { Log("painter copy fallback failed: " + ex.Message); }
-                        }, 120);
-                    }
-                    Log("OnFormatPainter: 已复制格式 (" + (ok ? "Selection.CopyFormat" : "Ctrl+Alt+C 回退") + ")");
+                    Log("OnFormatPainter: 已复制格式 (" + (ok ? mHost.Kind.ToString() : "失败") + ")");
                     lock (_painterLock)
                     {
                         _painterLastSelKey = mHost.GetSelectionKey();
@@ -737,13 +743,6 @@ namespace CustomToolbar2
                         _painterApplied = false;
                     }
                     StartPainterWatch();
-                }
-                else
-                {
-                    // Excel / PPT 没有对应的对象模型方法，保留原生单次格式刷
-                    mPainterSticky = false;
-                    mHost.Bars.ExecuteMso("FormatPainter");
-                    Log("OnFormatPainter: 非 Word → ExecuteMso(FormatPainter) 单次模式");
                 }
                 Log("OnFormatPainter: 连续=" + mPainterSticky);
                 try { if (mRibbon != null) { mRibbon.InvalidateControl("cmdFormatPainter"); } } catch { }
@@ -756,7 +755,7 @@ namespace CustomToolbar2
         // 避免 RefreshFmtState 的高频轮询无限推迟粘贴。
         private void RearmPainterIfSticky()
         {
-            if (!mPainterSticky || !(mHost is WordHost)) { return; }
+            if (!mPainterSticky || mHost == null || !mHost.SupportsPainter()) { return; }
             try
             {
                 string key = mHost.GetSelectionKey();
@@ -797,7 +796,7 @@ namespace CustomToolbar2
             try
             {
                 Connect inst = _instance;
-                if (inst == null || !mPainterSticky || !(inst.mHost is WordHost)) { return; }
+                if (inst == null || !mPainterSticky || inst.mHost == null || !inst.mHost.SupportsPainter()) { return; }
                 // 左键还按着（用户正在拖动选区）→ 绝不能粘贴，并把静默起点后移到松手之后
                 if ((GetAsyncKeyState(0x01) & 0x8000) != 0)
                 {
@@ -825,15 +824,8 @@ namespace CustomToolbar2
                 if (shouldApply)
                 {
                     bool ok = inst.mHost.PasteFormatForPainter();
-                    if (!ok)
-                    {
-                        Typing.PressCombo2(0x11, 0x12, 0x56);   // Ctrl+Alt+V 回退
-                        Log("OnFormatPainter: 连续模式 → 已粘贴格式 (Ctrl+Alt+V 回退)");
-                    }
-                    else
-                    {
-                        Log("OnFormatPainter: 连续模式 → 已粘贴格式 (Selection.PasteFormat)");
-                    }
+                    Log("OnFormatPainter: 连续模式 → 已粘贴格式 (" +
+                        (ok ? inst.mHost.Kind.ToString() : "失败") + ")");
                 }
             }
             catch (Exception ex) { Log("PainterWatchTick failed: " + ex.Message); }
@@ -1048,14 +1040,19 @@ namespace CustomToolbar2
                     mPainterSticky = false;
                     _painterRightClickCanceling = true;
                     StopPainterWatch();
+                    try { if (_instance != null && _instance.mHost != null) { _instance.mHost.EndPainter(); } } catch { }
                     try { if (_instance != null && _instance.mHost != null && _instance.mHost.Bars != null) { Typing.PressVirtualKey(0x1B); } } catch { }  // Esc
                     Log("OnFormatPainter: 右键 → 连续模式 OFF（已吞右键菜单）");
                     try { if (_instance != null && _instance.mRibbon != null) { _instance.mRibbon.InvalidateControl("cmdFormatPainter"); } } catch { }
+                    // 钩子不能马上卸：还要靠它吞掉这次右键的 UP（右键菜单在 UP 时触发）。
+                    // 兜底 1.2 秒后卸载；正常由 UP 分支立即安排卸载。
+                    Defer.Run(() => { UninstallMouseHook(); UninstallKeyboardHook(); }, 1200);
                     return new IntPtr(1);   // WH_MOUSE_LL 返回非 0 = 不再传给目标窗口
                 }
                 if (nCode >= 0 && _painterRightClickCanceling && wParam == (IntPtr)WM_RBUTTONUP)
                 {
                     _painterRightClickCanceling = false;
+                    Defer.Run(() => { UninstallMouseHook(); UninstallKeyboardHook(); }, 50);
                     return new IntPtr(1);   // UP 也吞掉，避免个别程序在 UP 时弹菜单
                 }
             }
@@ -1165,8 +1162,11 @@ namespace CustomToolbar2
             if (!mPainterSticky) { return; }
             mPainterSticky = false;
             StopPainterWatch();
+            try { if (_instance != null && _instance.mHost != null) { _instance.mHost.EndPainter(); } } catch { }
             Log("OnFormatPainter: " + source + " → 连续模式 OFF");
             try { if (_instance != null && _instance.mRibbon != null) { _instance.mRibbon.InvalidateControl("cmdFormatPainter"); } } catch { }
+            // 本方法可能在鼠标/键盘钩子回调里被调用，不能就地卸载钩子 → 延迟卸载
+            Defer.Run(() => { UninstallMouseHook(); UninstallKeyboardHook(); }, 60);
         }
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
@@ -2447,14 +2447,17 @@ namespace CustomToolbar2
             {
                 if (mUndoTimer != null) { return; }
                 mUndoTimer = new System.Windows.Forms.Timer();
-                mUndoTimer.Interval = UndoPollMs;
-                // 原来只轮询撤消/恢复。但实测 WPS 文字的 WindowSelectionChange 挂不上
-                // （HookEvents 里 try/catch 静默失败），光标移动后字体/字号/加粗状态
-                // 全都不刷新。改成轮询时走一遍完整刷新 —— 撤消状态本来也只能轮询，
-                // 顺带把其它状态一起带上，代价只是每 400ms 多几次 COM 调用。
-                mUndoTimer.Tick += (s, e) => RefreshAll();
+                // 首次 Tick 延后 800ms：避开宿主启动最忙的阶段（刚启动就高频 COM 轮询
+                // 会拖慢宿主/功能区构建）。第一次 Tick 后恢复 150ms 正常节奏。
+                mUndoTimer.Interval = 800;
+                bool first = true;
+                mUndoTimer.Tick += (s, e) =>
+                {
+                    if (first) { first = false; mUndoTimer.Interval = UndoPollMs; }
+                    RefreshAll();
+                };
                 mUndoTimer.Start();
-                Log("undo/redo poll timer started (" + UndoPollMs + "ms)");
+                Log("undo/redo poll timer started (" + UndoPollMs + "ms, first delay 800ms)");
             }
             catch (Exception ex) { Log("StartUndoTimer failed: " + ex.Message); }
         }
