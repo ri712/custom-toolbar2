@@ -47,6 +47,8 @@ namespace CustomToolbar2
         public virtual bool CopyFormatForPainter() { return false; }
         public virtual bool PasteFormatForPainter() { return false; }
         public virtual void EndPainter() { }
+        // 全选：Excel 的 mso 命令 SelectAll 不存在，需要宿主自己用对象模型实现
+        public virtual bool SelectAll() { return false; }
 
         // 把焦点移回文档编辑区（浮窗关闭后调用——点击工具栏关闭浮窗时焦点停在 ribbon）
         public virtual void FocusDocument() { }
@@ -186,6 +188,114 @@ namespace CustomToolbar2
         public override void EndPainter()
         {
             try { _painterSrc = null; app.CutCopyMode = (Excel.XlCutCopyMode)0; } catch { }
+        }
+
+        // 全选：Excel/WPS 表格不认 mso 的 SelectAll（GetEnabledMso 返回 False、
+        // ExecuteMso 报 E_FAIL），必须用对象模型。
+        // 交互（用户要求）：点一下选中"可打印区域"（页面设置里设过打印区域就选它，
+        // 没设过选已用区域），再点一下才选整张工作表；手动改过选区或换表后重新从第一下算起。
+        private int _selectAllLevel;
+        private string _selectAllResultAddr = "";
+        private string _selectAllSheet = "";
+
+        private static Excel.Range FindContentCell(Excel.Range scope, Excel.Range after,
+            Excel.XlSearchOrder order, Excel.XlSearchDirection dir)
+        {
+            try
+            {
+                if (scope == null || after == null) { return null; }
+                // ⚠️ Find 从 After 之后开始搜、绕一圈后回到 After 前停止（不含 After 本身）——
+                //    正向找首单元格时 After 要给范围末格，反向找末单元格时 After 要给范围首格。
+                return scope.Find("*", after,
+                    Excel.XlFindLookIn.xlFormulas, Excel.XlLookAt.xlPart,
+                    order, dir, false, false, false) as Excel.Range;
+            }
+            catch { return null; }
+        }
+
+        private static Excel.Range GetPrintableArea(Excel.Worksheet ws)
+        {
+            // 1) 页面设置里设过打印区域 → 精确按它
+            try
+            {
+                string pa = ws.PageSetup.PrintArea;
+                if (!string.IsNullOrEmpty(pa))
+                {
+                    string a = pa.Trim();
+                    int bang = a.LastIndexOf('!');
+                    if (bang >= 0) { a = a.Substring(bang + 1); }   // 去掉可能带的 "Sheet1!" 前缀
+                    if (a.Length > 0) { return ws.get_Range(a, Type.Missing); }
+                }
+            }
+            catch { }
+
+            // 2) 没设打印区域：不能直接用 UsedRange —— 它常带"幽灵"空行/空列
+            //    （曾经编辑过、设过格式又删掉的行），选区会比实际有内容的范围多几行。
+            //    在 UsedRange 范围内用 Find 找真正有内容（公式/常量）的首末行列，只选这块矩形。
+            Excel.Range used = null;
+            try { used = ws.UsedRange; } catch { }
+            if (used != null)
+            {
+                Excel.Range first = used.Cells[1, 1] as Excel.Range;
+                Excel.Range lastCell = used.Cells[used.Rows.Count, used.Columns.Count] as Excel.Range;
+                Excel.Range top = FindContentCell(used, lastCell, Excel.XlSearchOrder.xlByRows, Excel.XlSearchDirection.xlNext);
+                Excel.Range bottom = FindContentCell(used, first, Excel.XlSearchOrder.xlByRows, Excel.XlSearchDirection.xlPrevious);
+                Excel.Range left = FindContentCell(used, lastCell, Excel.XlSearchOrder.xlByColumns, Excel.XlSearchDirection.xlNext);
+                Excel.Range right = FindContentCell(used, first, Excel.XlSearchOrder.xlByColumns, Excel.XlSearchDirection.xlPrevious);
+                if (top != null && bottom != null && left != null && right != null)
+                {
+                    try
+                    {
+                        return ws.get_Range(ws.Cells[top.Row, left.Column], ws.Cells[bottom.Row, right.Column]);
+                    }
+                    catch { }
+                }
+                return used;
+            }
+            return null;
+        }
+
+        public override bool SelectAll()
+        {
+            try
+            {
+                Excel.Worksheet ws = app.ActiveSheet as Excel.Worksheet;
+                if (ws == null) { return false; }
+
+                string curAddr = "";
+                try
+                {
+                    Excel.Range cur = app.Selection as Excel.Range;
+                    if (cur != null) { curAddr = cur.Address; }
+                }
+                catch { }
+
+                // 用户手动改了选区 / 换了工作表 → 重新开始（本次算第一下）
+                if (_selectAllLevel > 0 && (_selectAllSheet != ws.Name || curAddr != _selectAllResultAddr))
+                {
+                    _selectAllLevel = 0;
+                }
+                _selectAllSheet = ws.Name;
+
+                Excel.Range target;
+                if (_selectAllLevel == 0)
+                {
+                    target = GetPrintableArea(ws);
+                    if (target == null) { target = ws.Cells; }
+                    _selectAllLevel = 1;
+                }
+                else
+                {
+                    target = ws.Cells;
+                    _selectAllLevel = 2;
+                }
+
+                target.Select();
+                try { _selectAllResultAddr = (app.Selection as Excel.Range).Address; } catch { _selectAllResultAddr = ""; }
+                Connect.Log("ExcelHost.SelectAll: level=" + _selectAllLevel + " -> " + _selectAllResultAddr);
+                return true;
+            }
+            catch (Exception ex) { Connect.Log("ExcelHost.SelectAll failed: " + ex.Message); return false; }
         }
 
         public ExcelHost(Excel.Application a) { app = a; Kind = HostKind.Excel; }

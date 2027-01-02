@@ -403,6 +403,13 @@ namespace CustomToolbar2
             try
             {
                 if (mHost == null || mHost.Bars == null) { return; }
+                // Excel/WPS 表格的 SelectAll 不是有效 mso 命令（实测 GetEnabledMso 返回 False、
+                // ExecuteMso 报 E_FAIL）→ 走对象模型选整张工作表；其他宿主继续走 mso。
+                if (control.Tag == "SelectAll" && mHost.SelectAll())
+                {
+                    PollUndoRedo();
+                    return;
+                }
                 if (Convert.ToBoolean(mHost.Bars.GetEnabledMso(control.Tag)))
                 { mHost.Bars.ExecuteMso(control.Tag); }
                 // 执行"撤消"时取消连续格式刷（避免撤销后又继续自动粘贴格式）
